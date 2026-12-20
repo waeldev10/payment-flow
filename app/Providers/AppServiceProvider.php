@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Notifications\Channels\DatabaseChannel;
 use Carbon\CarbonImmutable;
+use Illuminate\Notifications\Channels\DatabaseChannel as BaseDatabaseChannel;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(BaseDatabaseChannel::class, DatabaseChannel::class);
     }
 
     /**
