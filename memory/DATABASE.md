@@ -66,7 +66,7 @@ Supporting auth/framework tables:
 
 ### 3.2 `products`
 
-Purpose: sellable products for the demonstration storefront. Products also record the user who created them for administrative tracking.
+Purpose: sellable products for the demonstration storefront. The creator is the product's administrator owner for dashboard access.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -85,7 +85,8 @@ Purpose: sellable products for the demonstration storefront. Products also recor
 - Index: (`is_active`, `created_at`).
 - Model: `App\Models\Product`, fillable includes `created_by`, casts `price` integer and `is_active` boolean, uses `HasUlids` and `SoftDeletes`.
 - Relationships: `creator()` belongs to `User` via `created_by` (includes soft-deleted users); `User::createdProducts()` is the inverse.
-- The product creator is not a product owner concept; creation workflows must assign `created_by` from the authenticated user and never trust client input.
+- Dashboard product creation assigns `created_by` from the authenticated administrator. Each administrator can list, view, edit, deactivate, delete, restore, or permanently delete only products with their own `created_by` value. Queries, services, and `ProductPolicy` enforce this boundary.
+- Products with a null or otherwise unidentifiable creator are not manageable by dashboard administrators. Public storefront visibility continues to follow active/deleted product status.
 - A user can be soft-deleted while products created by that user still reference them; a permanent delete is restricted while products reference the user.
 - No categories.
 - Product deletion is soft by default; a hard delete sets `order_items.product_id` to null while preserving item snapshots.

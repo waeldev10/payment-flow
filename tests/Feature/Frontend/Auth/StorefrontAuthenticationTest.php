@@ -22,6 +22,38 @@ it('logs a customer in on the web guard only', function () {
     $this->assertGuest('admin');
 });
 
+it('keeps storefront login on a storefront destination when the intended URL belongs to the dashboard', function () {
+    $customer = User::factory()->create(['password' => 'secret-password']);
+    session()->put('url.intended', route('dashboard.users.index'));
+
+    Livewire::test(StorefrontLogin::class)
+        ->set('email', $customer->email)
+        ->set('password', 'secret-password')
+        ->call('login')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('profile.show'));
+
+    $this->assertAuthenticatedAs($customer, 'web');
+    $this->assertGuest('admin');
+});
+
+it('preserves the existing dashboard administrator while a storefront customer logs in', function () {
+    $customer = User::factory()->create(['password' => 'secret-password']);
+    $admin = User::factory()->admin()->create();
+
+    Auth::guard('admin')->login($admin);
+
+    Livewire::test(StorefrontLogin::class)
+        ->set('email', $customer->email)
+        ->set('password', 'secret-password')
+        ->call('login')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('profile.show'));
+
+    $this->assertAuthenticatedAs($customer, 'web');
+    $this->assertAuthenticatedAs($admin, 'admin');
+});
+
 it('logs an administrator in on the web guard only', function () {
     $admin = User::factory()->admin()->create(['password' => 'secret-password']);
 
@@ -55,6 +87,36 @@ it('registers a customer and authenticates only on the web guard', function () {
     $this->assertGuest('admin');
 });
 
+it('keeps storefront registration on a storefront destination when the intended URL belongs to the dashboard', function () {
+    $admin = User::factory()->admin()->create();
+    Auth::guard('admin')->login($admin);
+    session()->put('url.intended', route('dashboard.users.index'));
+
+    Livewire::test(Register::class)
+        ->set('name', 'New Customer')
+        ->set('email', 'another-customer@example.com')
+        ->set('password', 'password123')
+        ->set('password_confirmation', 'password123')
+        ->call('register')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('profile.show'));
+
+    $this->assertAuthenticatedAs(User::where('email', 'another-customer@example.com')->sole(), 'web');
+    $this->assertAuthenticatedAs($admin, 'admin');
+});
+
+it('does not send an authenticated storefront user to an intended dashboard URL from the login page', function () {
+    $customer = User::factory()->create();
+    session()->put('url.intended', route('dashboard.users.index'));
+
+    $this->actingAs($customer, 'web')
+        ->get(route('login'))
+        ->assertRedirect(route('profile.show'));
+
+    $this->assertAuthenticatedAs($customer, 'web');
+    $this->assertGuest('admin');
+});
+
 it('redirects authenticated storefront users away from the login page', function () {
     $customer = User::factory()->create();
     $admin = User::factory()->admin()->create();
@@ -68,19 +130,15 @@ it('redirects authenticated storefront users away from the login page', function
         ->assertRedirect(route('profile.show'));
 });
 
-it('requires separate admin authentication after an administrator signs in on web', function () {
+it('synchronizes a storefront administrator into the dashboard when entering it', function () {
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin, 'web')
-        ->get(route('admin.login'))
+        ->get(route('dashboard.index'))
         ->assertOk();
 
-    $this->actingAs($admin, 'web')
-        ->get(route('dashboard.index'))
-        ->assertRedirect(route('admin.login'));
-
     $this->assertAuthenticatedAs($admin, 'web');
-    $this->assertGuest('admin');
+    $this->assertAuthenticatedAs($admin, 'admin');
 });
 
 it('shows the dashboard access link only to administrators on storefront pages', function () {
@@ -151,24 +209,16 @@ it('does not treat an admin guard session as a storefront session', function () 
     $this->assertGuest('web');
 });
 
-it('logs out only the web guard, rotates the session, and keeps the admin session authenticated', function () {
+it('logs out only the web guard and preserves the admin session authenticated', function () {
     $customer = User::factory()->create();
     $admin = User::factory()->admin()->create();
 
     Auth::guard('web')->login($customer);
     Auth::guard('admin')->login($admin);
 
-    $oldSessionId = session()->getId();
-    $oldToken = session()->token();
-
     $this->post(route('logout'))
         ->assertRedirect(route('home'));
 
-    expect(session()->getId())->not->toBe($oldSessionId)
-        ->and(session()->token())->not->toBe($oldToken)
-        ->and(session()->has(Auth::guard('web')->getName()))->toBeFalse()
-        ->and(session()->get(Auth::guard('admin')->getName()))->toBe($admin->getAuthIdentifier());
-
-    $this->assertGuest('web');
     $this->assertAuthenticatedAs($admin, 'admin');
+    $this->assertGuest('web');
 });

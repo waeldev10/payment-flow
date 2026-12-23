@@ -1,4 +1,4 @@
-<x-ui.card :flat="true" class="p-6">
+<x-ui.card :flat="true" class="min-w-0 p-6">
     <form wire:submit="save" class="space-y-6">
 
         <div>
@@ -6,7 +6,7 @@
             <p class="mt-0.5 text-xs text-muted-foreground">يمكنك تحديث الاسم الكامل والبريد الإلكتروني.</p>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid min-w-0 gap-5">
             <div>
                 <x-ui.label for="profile_name">الاسم الكامل</x-ui.label>
                 <x-ui.input

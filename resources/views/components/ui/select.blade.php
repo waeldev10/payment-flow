@@ -119,6 +119,7 @@
             return String(this.value ?? '') === optionValue;
         },
     }"
+    x-modelable="value"
     x-id="['select-options']"
     @keydown.escape.stop.prevent="close(true)"
     @click.outside="close()"

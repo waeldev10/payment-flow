@@ -160,59 +160,28 @@
         </div>
     </x-ui.card>
 
-    <div
-        x-show="confirm.open"
-        x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="user-confirm-title"
-        x-transition:enter="transition ease-out duration-150"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-100"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
-    >
-        <div class="absolute inset-0 bg-foreground/40" @click="closeConfirm()" aria-hidden="true"></div>
-
-        <div class="relative w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-xl">
-            <h3 id="user-confirm-title" class="text-base font-bold text-foreground" x-text="confirm.action === 'delete' ? 'تأكيد حذف المستخدم' : confirm.action === 'force-delete' ? 'تأكيد الحذف النهائي' : 'تأكيد استعادة المستخدم'"></h3>
-            <p class="mt-2 text-xs leading-5 text-muted-foreground">
-                <span x-text="confirm.action === 'delete'
-                    ? 'سيتم نقل المستخدم إلى قائمة المحذوفين ويمكن استعادته لاحقا: '
-                    : confirm.action === 'force-delete'
+    <x-dashboard.confirmation-dialog title-id="user-confirm-title">
+        <h3 id="user-confirm-title" class="text-base font-bold text-foreground" x-text="confirm.action === 'delete' ? 'تأكيد حذف المستخدم' : (confirm.action === 'force-delete' ? 'تأكيد الحذف النهائي' : 'تأكيد استعادة المستخدم')"></h3>
+        <p class="mt-2 text-xs leading-5 text-muted-foreground">
+            <span x-text="confirm.action === 'delete'
+                ? 'سيتم نقل المستخدم إلى قائمة المحذوفين ويمكن استعادته لاحقا: '
+                : (confirm.action === 'force-delete'
                     ? 'سيتم حذف المستخدم نهائيا من النظام ولا يمكن استعادته لاحقا: '
-                    : 'سيتم استعادة المستخدم وإعادته إلى قائمة المستخدمين النشطين: '"></span>
-                <span class="font-semibold text-foreground" x-text="confirm.name"></span>
-            </p>
+                    : 'سيتم استعادة المستخدم وإعادته إلى قائمة المستخدمين النشطين: ')"></span>
+            <span class="font-semibold text-foreground" x-text="confirm.name"></span>
+        </p>
 
-            <div class="mt-5 flex items-center justify-end gap-2">
-                <x-ui.button :flat="true" type="button" variant="secondary" size="md" @click="closeConfirm()" x-bind:disabled="confirm.processing">إلغاء</x-ui.button>
-
-                <x-ui.button :flat="true" type="button" variant="danger" size="md" x-show="confirm.action === 'delete' || confirm.action === 'force-delete'" x-cloak @click="confirmAction()" x-bind:disabled="confirm.processing">
-                    <span x-show="!confirm.processing" class="inline-flex items-center gap-2">
-                        <x-icon name="trash" class="h-4 w-4" />
-                        <span x-text="confirm.action === 'force-delete' ? 'تأكيد الحذف النهائي' : 'تأكيد الحذف'"></span>
-                    </span>
-                    <span x-show="confirm.processing" x-cloak class="inline-flex items-center gap-2">
-                        <x-ui.spinner class="h-4 w-4" />
-                        <span x-text="confirm.action === 'force-delete' ? 'جار الحذف نهائيا...' : 'جار الحذف...'"></span>
-                    </span>
-                </x-ui.button>
-
-                <x-ui.button :flat="true" type="button" size="md" x-show="confirm.action === 'restore'" x-cloak @click="confirmAction()" x-bind:disabled="confirm.processing">
-                    <span x-show="!confirm.processing" class="inline-flex items-center gap-2">
-                        <x-icon name="rotate-ccw" class="h-4 w-4" />
-                        <span>تأكيد الاستعادة</span>
-                    </span>
-                    <span x-show="confirm.processing" x-cloak class="inline-flex items-center gap-2">
-                        <x-ui.spinner class="h-4 w-4" />
-                        <span>جار الاستعادة...</span>
-                    </span>
-                </x-ui.button>
-            </div>
-        </div>
-    </div>
+        <x-slot:actions>
+            <x-ui.button :flat="true" type="button" variant="secondary" size="md" @click="closeConfirm()" x-bind:disabled="confirm.processing">إلغاء</x-ui.button>
+            <x-ui.button :flat="true" type="button" variant="danger" size="md" x-show="confirm.action === 'delete' || confirm.action === 'force-delete'" x-cloak @click="confirmAction()" x-bind:disabled="confirm.processing">
+                <span x-show="!confirm.processing" class="inline-flex items-center gap-2"><x-icon name="trash" class="h-4 w-4" /><span x-text="confirm.action === 'force-delete' ? 'تأكيد الحذف النهائي' : 'تأكيد الحذف'"></span></span>
+                <span x-show="confirm.processing" x-cloak class="inline-flex items-center gap-2"><x-ui.spinner class="h-4 w-4" /><span x-text="confirm.action === 'force-delete' ? 'جار الحذف نهائيا...' : 'جار الحذف...'"></span></span>
+            </x-ui.button>
+            <x-ui.button :flat="true" type="button" size="md" x-show="confirm.action === 'restore'" x-cloak @click="confirmAction()" x-bind:disabled="confirm.processing">
+                <span x-show="!confirm.processing" class="inline-flex items-center gap-2"><x-icon name="rotate-ccw" class="h-4 w-4" /> تأكيد الاستعادة</span>
+                <span x-show="confirm.processing" x-cloak class="inline-flex items-center gap-2"><x-ui.spinner class="h-4 w-4" /> جار الاستعادة...</span>
+            </x-ui.button>
+        </x-slot:actions>
+    </x-dashboard.confirmation-dialog>
 
 </div>

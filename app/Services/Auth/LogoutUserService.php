@@ -12,7 +12,5 @@ class LogoutUserService
     public function handle(string $guard): void
     {
         Auth::guard($guard)->logout();
-
-        $this->request->session()->regenerate(true);
     }
 }

@@ -112,6 +112,7 @@
         <div class="border-t border-border p-1.5">
             <a
                 href="{{ route($indexRoute) }}"
+                wire:navigate
                 @click="open = false"
                 class="flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-link transition-colors hover:bg-muted"
             >

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\DefaultAdminSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -106,6 +107,9 @@ it('accepts passwords without character composition requirements', function (str
 
 it('seeds the default administrator through the database seeder', function () {
     $this->seed();
+    $this->seed();
 
     expect(User::where('email', 'admin@example.com')->where('role', UserRole::Admin)->exists())->toBeTrue();
+    expect(Product::query()->where('slug', 'like', 'demo-%')->count())->toBe(10)
+        ->and(Product::query()->where('slug', 'demo-premium-wireless-headphones')->value('name'))->toBe('سماعات رأس لاسلكية فاخرة');
 });

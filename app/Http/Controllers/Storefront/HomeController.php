@@ -13,7 +13,7 @@ class HomeController extends Controller
         $products = Product::query()
             ->where('is_active', true)
             ->latest()
-            ->limit(8)
+            ->limit(4)
             ->get();
 
         return view('home', compact('products'));

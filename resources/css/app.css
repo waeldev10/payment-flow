@@ -168,16 +168,16 @@
 
     --ui-background: #0a1512;
     --ui-foreground: #f5f3ec;
-    --ui-surface: #050907;
+    --ui-surface: #101c17;
     --ui-surface-foreground: #f5f3ec;
     --ui-muted: #0f1a16;
     --ui-muted-foreground: #9fb0a8;
-    --ui-border: #232b28;
-    --ui-input: #2c3733;
+    --ui-border: #35423c;
+    --ui-input: #46564f;
     --ui-ring: #c5a04a;
 
-    --ui-primary: #2f6b4f;
-    --ui-primary-foreground: #f5f3ec;
+    --ui-primary: #78b992;
+    --ui-primary-foreground: #08140e;
     --ui-accent: #c5a04a;
     --ui-accent-foreground: #0a2b24;
     --ui-link: #e0c47d;
@@ -289,6 +289,12 @@ button:not(:disabled) {
             color-mix(in srgb, var(--ui-primary) 5.5%, transparent) 1px,
             transparent 1px
         );
+}
+
+.storefront-footer {
+    background-image:
+        linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 36%),
+        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--ui-accent) 8%, transparent), transparent 58%);
 }
 
 .sidebar-ambient {

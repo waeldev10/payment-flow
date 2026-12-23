@@ -1,18 +1,18 @@
 @props(['users', 'deleted' => false, 'filters' => [], 'filtered' => false])
 
 <div class="ui-scrollbar overflow-x-auto">
-    <table class="min-w-[940px] w-full border-collapse text-center text-sm">
-        <thead>
-            <tr class="bg-primary text-primary-foreground">
-                <th scope="col" class="w-14 whitespace-nowrap border-b border-accent/50 px-4 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">#</th>
-                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">الاسم</th>
-                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">البريد الإلكتروني</th>
-                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">الدور</th>
-                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">تاريخ الانضمام</th>
+    <table class="min-w-[940px] w-full border-separate border-spacing-0 text-center text-sm">
+        <thead class="rounded-xl border border-border bg-surface">
+            <tr class="bg-surface">
+                <th scope="col" class="w-14 whitespace-nowrap border-y border-border first:border-s last:border-e px-4 py-3.5 text-center text-xs font-bold text-foreground">#</th>
+                <th scope="col" class="whitespace-nowrap border-y border-border first:border-s last:border-e px-5 py-3.5 text-start text-xs font-bold text-foreground">الاسم</th>
+                <th scope="col" class="whitespace-nowrap border-y border-border first:border-s last:border-e px-5 py-3.5 text-center text-xs font-bold text-foreground">البريد الإلكتروني</th>
+                <th scope="col" class="whitespace-nowrap border-y border-border first:border-s last:border-e px-5 py-3.5 text-center text-xs font-bold text-foreground">الدور</th>
+                <th scope="col" class="whitespace-nowrap border-y border-border first:border-s last:border-e px-5 py-3.5 text-center text-xs font-bold text-foreground">تاريخ الانضمام</th>
                 @if ($deleted)
-                    <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">تاريخ الحذف</th>
+                    <th scope="col" class="whitespace-nowrap border-y border-border first:border-s last:border-e px-5 py-3.5 text-center text-xs font-bold text-foreground">تاريخ الحذف</th>
                 @endif
-                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">الإجراءات</th>
+                <th scope="col" class="whitespace-nowrap border-y border-border first:border-s last:border-e px-5 py-3.5 text-center text-xs font-bold text-foreground">الإجراءات</th>
             </tr>
         </thead>
 
@@ -23,8 +23,8 @@
                         {{ ($users->firstItem() ?? 1) + $loop->index }}
                     </td>
 
-                    <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle">
-                        <div class="flex items-center justify-center gap-3">
+                    <td class="whitespace-nowrap px-5 py-3.5 text-start align-middle">
+                        <div class="flex items-center justify-start gap-3">
                             <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">
                                 {{ mb_substr($user->name, 0, 1) }}
                             </span>

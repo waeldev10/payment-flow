@@ -64,7 +64,7 @@
     <div class="mt-5 border-t border-border pt-4 text-center">
         <p class="text-sm text-muted-foreground">
             ليس لديك حساب؟
-            <a href="{{ route('register') }}" class="font-semibold text-link hover:underline">إنشاء حساب جديد</a>
+            <a href="{{ route('register') }}" wire:navigate class="font-semibold text-link hover:underline">إنشاء حساب جديد</a>
         </p>
     </div>
 </div>

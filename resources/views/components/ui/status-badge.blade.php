@@ -27,7 +27,7 @@
         'danger' => ['bg-destructive/10 text-destructive', 'ring-destructive/20', 'border-destructive/20'],
         'info' => ['bg-info/10 text-info', 'ring-info/20', 'border-info/20'],
         'primary' => ['bg-primary/10 text-primary', 'ring-primary/20', 'border-primary/20'],
-        'accent' => ['bg-accent/15 text-accent-foreground', 'ring-accent/30', 'border-accent/30'],
+        'accent' => ['bg-accent/15 text-accent-foreground dark:text-accent', 'ring-accent/30', 'border-accent/30'],
         'neutral' => ['bg-muted text-muted-foreground', 'ring-border', 'border-border'],
     ];
 

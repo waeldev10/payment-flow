@@ -13,19 +13,16 @@
 
         <div class="pointer-events-none absolute inset-0 grid-pattern" aria-hidden="true"></div>
 
-        <div class="relative mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+        <div class="relative mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
             <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-center gap-4">
-                    <span class="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-primary text-2xl font-bold text-primary-foreground shadow-sm" aria-hidden="true">
+                    <span class="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-sidebar text-2xl font-bold text-sidebar-accent shadow-sm" aria-hidden="true">
                         {{ $initial }}
                     </span>
 
                     <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h1 class="text-2xl font-bold tracking-tight text-foreground">{{ $user->name }}</h1>
-                            <x-ui.status-badge :status="$user->role->value" />
-                        </div>
-                        <p class="mt-1 truncate text-sm text-muted-foreground" dir="ltr">{{ $user->email }}</p>
+                        <h1 class="text-2xl font-bold tracking-tight text-foreground">{{ $user->name }}</h1>
+                        <p class="mt-1 text-sm text-muted-foreground">تفاصيل الحساب وحالة التفعيل</p>
                     </div>
                 </div>
 
@@ -37,61 +34,44 @@
                 @endif
             </div>
 
-            <div class="mt-6 grid grid-cols-1 gap-3 border-t border-border pt-6 sm:grid-cols-2 lg:grid-cols-4">
-                <div class="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
-                        <x-icon name="mail" class="h-4 w-4" />
-                    </span>
-                    <div class="min-w-0">
-                        <dt class="text-[11px] text-muted-foreground">البريد الإلكتروني</dt>
-                        <dd class="mt-0.5 truncate text-xs font-semibold text-foreground" dir="ltr">{{ $user->email }}</dd>
+            <div class="mt-7 rounded-2xl border border-border bg-surface/80 p-4 sm:p-5">
+                <h2 class="text-sm font-bold text-foreground">معلومات الحساب</h2>
+                <dl class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="min-w-0 border-s-2 border-primary/20 ps-3">
+                        <dt class="text-xs text-muted-foreground">البريد الإلكتروني</dt>
+                        <dd class="mt-1 truncate text-sm font-semibold text-foreground" dir="ltr">{{ $user->email }}</dd>
                     </div>
-                </div>
 
-                <div class="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true">
-                        <x-icon name="shield-check" class="h-4 w-4" />
-                    </span>
-                    <div class="min-w-0">
-                        <dt class="text-[11px] text-muted-foreground">الدور</dt>
-                        <dd class="mt-0.5 text-xs font-semibold text-foreground">{{ $user->role === \App\Enums\UserRole::Admin ? 'مدير' : 'عميل' }}</dd>
+                    <div class="border-s-2 border-primary/20 ps-3">
+                        <dt class="text-xs text-muted-foreground">الدور</dt>
+                        <dd class="mt-1.5"><x-ui.status-badge :status="$user->role->value" /></dd>
                     </div>
-                </div>
 
-                <div class="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-success/10 text-success" aria-hidden="true">
-                        <x-icon name="check-circle" class="h-4 w-4" />
-                    </span>
-                    <div class="min-w-0">
-                        <dt class="text-[11px] text-muted-foreground">الحالة</dt>
-                        <dd class="mt-0.5 text-xs font-semibold text-foreground">مفعل</dd>
+                    <div class="border-s-2 border-primary/20 ps-3">
+                        <dt class="text-xs text-muted-foreground">حالة الحساب</dt>
+                        <dd class="mt-1.5"><x-ui.status-badge status="active" /></dd>
                     </div>
-                </div>
 
-                <div class="flex items-center gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden="true">
-                        <x-icon name="calendar-days" class="h-4 w-4" />
-                    </span>
-                    <div class="min-w-0">
-                        <dt class="text-[11px] text-muted-foreground">تاريخ الانضمام</dt>
-                        <dd class="mt-0.5 text-xs font-semibold text-foreground">{{ $user->created_at?->locale('ar')->translatedFormat('j F Y') }}</dd>
+                    <div class="border-s-2 border-primary/20 ps-3">
+                        <dt class="text-xs text-muted-foreground">تاريخ الانضمام</dt>
+                        <dd class="mt-1 text-sm font-semibold text-foreground">{{ $user->created_at?->locale('ar')->translatedFormat('j F Y') }}</dd>
                     </div>
-                </div>
+                </dl>
             </div>
         </div>
     </section>
 
-    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-        <div class="grid gap-6 lg:grid-cols-2">
+    <section class="py-10">
+        <div class="mx-auto grid w-full max-w-7xl min-w-0 gap-6 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
             <livewire:profile.update-profile />
             <livewire:profile.update-password />
-        </div>
 
-        <div class="mt-6">
-            <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 rounded text-sm font-medium text-link hover:underline">
+            <div class="mt-6 lg:col-span-2">
+                <a href="{{ route('home') }}" wire:navigate class="inline-flex items-center gap-1.5 rounded text-sm font-medium text-link hover:underline">
                 <x-icon name="arrow-right" class="h-4 w-4" />
                 العودة إلى المتجر
-            </a>
+                </a>
+            </div>
         </div>
     </section>
 

@@ -12,7 +12,12 @@
 
                 <li>
                     @if (! empty($item['url']) && ! $loop->last)
-                        <a href="{{ $item['url'] }}" class="rounded transition-colors hover:text-foreground">{{ $item['label'] }}</a>
+                        @php
+                            $isInternalLink = str_starts_with($item['url'], '/')
+                                ? ! str_starts_with($item['url'], '//')
+                                : parse_url($item['url'], PHP_URL_HOST) === request()->getHost();
+                        @endphp
+                        <a href="{{ $item['url'] }}" @if ($isInternalLink) wire:navigate @endif class="rounded transition-colors hover:text-foreground">{{ $item['label'] }}</a>
                     @else
                         <span @if ($loop->last) aria-current="page" @endif class="font-medium text-foreground">{{ $item['label'] }}</span>
                     @endif

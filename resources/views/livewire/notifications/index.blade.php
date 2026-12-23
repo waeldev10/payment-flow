@@ -35,12 +35,11 @@
 >
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-            <h2 class="text-base font-bold text-foreground">قائمة الإشعارات</h2>
             <p class="mt-0.5 text-xs text-muted-foreground">
                 @if ($this->unreadCount > 0)
                     لديك {{ $this->unreadCount }} إشعار غير مقروء
                 @else
-                    جميع الإشعارات مقروءة
+                    لا توجد إشعارات غير مقروءة
                 @endif
             </p>
         </div>

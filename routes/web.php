@@ -2,10 +2,20 @@
 
 use App\Http\Controllers\Auth\AdminLoginController;
 use App\Http\Controllers\Auth\CustomerLogoutController;
+use App\Http\Controllers\Dashboard\GatewayController;
+use App\Http\Controllers\Dashboard\OrderController;
+use App\Http\Controllers\Dashboard\PageController as DashboardPageController;
+use App\Http\Controllers\Dashboard\PaymentController;
+use App\Http\Controllers\Dashboard\ProductController as DashboardProductController;
 use App\Http\Controllers\Dashboard\ProfileController;
+use App\Http\Controllers\Dashboard\RefundController;
+use App\Http\Controllers\Dashboard\SettingsController;
 use App\Http\Controllers\Dashboard\UserController;
+use App\Http\Controllers\Dashboard\WebhookController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Storefront\HomeController;
+use App\Http\Controllers\Storefront\PageController as StorefrontPageController;
+use App\Http\Controllers\Storefront\ProductController as StorefrontProductController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,10 +25,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/products', [StorefrontProductController::class, 'index'])->name('products.index');
+Route::get('/products/{product}', [StorefrontProductController::class, 'show'])->name('products.show');
 
-Route::view('/login', 'auth.login')->middleware('guest:web')->name('login');
-Route::view('/register', 'auth.register')->middleware('guest:web')->name('register');
-Route::view('/profile', 'profile.show')->middleware('auth:web')->name('profile.show');
+Route::controller(StorefrontPageController::class)->group(function () {
+    Route::get('/login', 'login')->middleware('guest:web')->name('login');
+    Route::get('/register', 'register')->middleware('guest:web')->name('register');
+    Route::get('/profile', 'profile')->middleware('auth:web')->name('profile.show');
+});
 
 Route::get('/notifications', [NotificationController::class, 'index'])->middleware('auth:web')->name('notifications.index');
 
@@ -32,7 +46,7 @@ Route::post('/logout', [CustomerLogoutController::class, 'destroy'])
 |--------------------------------------------------------------------------
 */
 
-Route::view('/admin/login', 'admin.auth.login')->middleware('guest:admin')->name('admin.login');
+Route::get('/admin/login', [AdminLoginController::class, 'create'])->middleware('guest:admin')->name('admin.login');
 
 Route::post('/admin/logout', [AdminLoginController::class, 'destroy'])
     ->middleware('auth:admin')
@@ -44,24 +58,26 @@ Route::post('/admin/logout', [AdminLoginController::class, 'destroy'])
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('dashboard')->name('dashboard.')->middleware(['auth:admin', 'admin'])->group(function () {
-    Route::view('/', 'dashboard.index')->name('index');
-
-    Route::prefix('products')->name('products.')->group(function () {
-        Route::view('/', 'dashboard.products.index')->name('index');
-        Route::view('/create', 'dashboard.products.create')->name('create');
+Route::prefix('dashboard')->name('dashboard.')->middleware(['admin'])->group(function () {
+    Route::controller(DashboardPageController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
     });
 
-    Route::view('/orders', 'dashboard.orders.index')->name('orders.index');
-    Route::view('/payments', 'dashboard.payments.index')->name('payments.index');
-    Route::view('/refunds', 'dashboard.refunds.index')->name('refunds.index');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::get('/refunds', [RefundController::class, 'index'])->name('refunds.index');
+    Route::get('/gateways/', [GatewayController::class, 'index'])->name('gateways.index');
+    Route::get('/gateways/webhooks', [WebhookController::class, 'index'])->name('gateways.webhooks');
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
+
+    Route::controller(DashboardProductController::class)->prefix('products')->name('products.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::get('/{product}/edit', 'edit')->name('edit');
+        Route::get('/{product}', 'show')->name('show');
+    });
 
     Route::get('/notifications', [NotificationController::class, 'dashboard'])->name('notifications.index');
-
-    Route::prefix('gateways')->name('gateways.')->group(function () {
-        Route::view('/', 'dashboard.gateways.index')->name('index');
-        Route::view('/webhooks', 'dashboard.gateways.webhooks')->name('webhooks');
-    });
 
     Route::controller(UserController::class)->prefix('users')->name('users.')->group(function () {
         Route::get('/', 'index')->name('index');
@@ -70,5 +86,4 @@ Route::prefix('dashboard')->name('dashboard.')->middleware(['auth:admin', 'admin
     });
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
-    Route::view('/settings', 'dashboard.settings')->name('settings');
 });

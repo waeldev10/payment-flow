@@ -25,6 +25,18 @@ it('allows a customer to update their profile on the web guard', function () {
         ->email->toBe('updated-customer@example.com');
 });
 
+it('shows account details and places editable name and email on separate profile rows', function () {
+    $customer = User::factory()->create();
+
+    $this->actingAs($customer, 'web')
+        ->get(route('profile.show'))
+        ->assertOk()
+        ->assertSee($customer->email)
+        ->assertSee('profile_name')
+        ->assertSee('profile_email')
+        ->assertSee('grid min-w-0 gap-5');
+});
+
 it('allows a customer to update their password on the web guard', function () {
     $customer = User::factory()->create(['password' => 'old-password']);
 

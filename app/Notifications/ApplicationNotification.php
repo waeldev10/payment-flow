@@ -2,14 +2,10 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
-abstract class ApplicationNotification extends Notification implements ShouldQueueAfterCommit
+abstract class ApplicationNotification extends Notification
 {
-    use Queueable;
-
     /**
      * @return array<int, string>
      */

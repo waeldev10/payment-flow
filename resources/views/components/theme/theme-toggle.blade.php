@@ -26,7 +26,7 @@
         <button
             type="button"
             x-on:click="toggle($event.currentTarget)"
-            class="group relative grid h-10 w-10 place-items-center rounded-xl border border-border bg-surface text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            class="group relative grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             :aria-label="theme === 'dark' ? 'التبديل إلى المظهر الفاتح' : 'التبديل إلى المظهر الداكن'"
             :title="theme === 'dark' ? 'المظهر الفاتح' : 'المظهر الداكن'"
         >

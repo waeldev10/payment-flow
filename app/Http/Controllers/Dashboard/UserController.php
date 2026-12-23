@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -20,6 +21,8 @@ class UserController extends Controller
 
     public function edit(User $user): View
     {
+        Gate::forUser(auth('admin')->user())->authorize('update', $user);
+
         return view('dashboard.users.edit', [
             'user' => $user,
         ]);

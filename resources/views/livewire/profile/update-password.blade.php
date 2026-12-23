@@ -1,4 +1,4 @@
-<x-ui.card :flat="true" class="p-6">
+<x-ui.card :flat="true" class="min-w-0 p-6">
     <form wire:submit="save" class="space-y-6">
 
         <div>
@@ -21,7 +21,7 @@
             @enderror
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid min-w-0 gap-5 sm:grid-cols-2">
             <div>
                 <x-ui.label for="password">كلمة المرور الجديدة</x-ui.label>
                 <x-ui.password-input

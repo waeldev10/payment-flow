@@ -60,11 +60,25 @@ class Login extends Component
             'message' => 'تم تسجيل الدخول بنجاح.',
         ]);
 
-        $this->redirectIntended(route('profile.show'), navigate: true);
+        $this->redirectToStorefrontIntended();
     }
 
     public function render(): View
     {
         return view('livewire.auth.login');
+    }
+
+    private function redirectToStorefrontIntended(): void
+    {
+        $intended = session()->pull('url.intended');
+        $path = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
+
+        $destination = is_string($path)
+            && ! str_starts_with($path, '/dashboard')
+            && ! str_starts_with($path, '/admin')
+                ? $intended
+                : route('profile.show');
+
+        $this->redirect($destination, navigate: true);
     }
 }

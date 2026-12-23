@@ -26,10 +26,14 @@
     $classes = 'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring '
         . ($variants[$variant] ?? $variants['primary']) . ' '
         . ($sizes[$size] ?? $sizes['md']);
+
+    $isInternalLink = str_starts_with($href ?? '', '/')
+        ? ! str_starts_with($href, '//')
+        : parse_url($href ?? '', PHP_URL_HOST) === request()->getHost();
 @endphp
 
 @if ($href)
-    <a href="{{ $href }}" {{ $attributes->merge(['class' => $classes]) }}>{{ $slot }}</a>
+    <a href="{{ $href }}" @if ($isInternalLink) wire:navigate @endif {{ $attributes->merge(['class' => $classes]) }}>{{ $slot }}</a>
 @else
     <button type="{{ $type }}" {{ $attributes->merge(['class' => $classes]) }}>{{ $slot }}</button>
 @endif

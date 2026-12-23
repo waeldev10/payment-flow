@@ -97,7 +97,6 @@ window.dashboardSearch = (destinations = []) => ({
     open: false,
     activeIndex: -1,
     searchOpen: false,
-    dateOpen: false,
 
     normalize(value) {
         return String(value ?? '')
@@ -203,12 +202,47 @@ window.dashboardSearch = (destinations = []) => ({
         this.query = '';
         this.activeIndex = -1;
         this.searchOpen = false;
-        this.dateOpen = false;
 
         if (window.Alpine && typeof window.Alpine.navigate === 'function') {
             window.Alpine.navigate(destination.url);
         } else {
             window.location.href = destination.url;
+        }
+    },
+});
+
+window.dashboardDateTime = (initialDate, initialTime, timezone) => ({
+    open: false,
+    date: initialDate,
+    time: initialTime,
+    timer: null,
+
+    start() {
+        this.update();
+        this.timer = window.setInterval(() => this.update(), 30_000);
+    },
+
+    update() {
+        const now = new Date();
+
+        this.date = new Intl.DateTimeFormat('ar', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            timeZone: timezone,
+        }).format(now);
+        this.time = new Intl.DateTimeFormat('ar', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hourCycle: 'h12',
+            timeZone: timezone,
+        }).format(now);
+    },
+
+    destroy() {
+        if (this.timer !== null) {
+            window.clearInterval(this.timer);
         }
     },
 });

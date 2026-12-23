@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\Auth\DashboardIdentitySynchronizer;
+use App\Services\Auth\DashboardReturnLocation;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -10,16 +12,20 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserIsAdmin
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
+    public function __construct(
+        private readonly DashboardIdentitySynchronizer $synchronizer,
+        private readonly DashboardReturnLocation $returnLocation,
+    ) {}
+
     public function handle(Request $request, Closure $next): Response
     {
-        $user = Auth::guard('admin')->user();
+        $user = $this->synchronizer->synchronize() ?? Auth::guard('admin')->user();
 
         if (! $user instanceof User) {
+            if ($request->expectsJson()) {
+                abort(401);
+            }
+
             return redirect()->guest(route('admin.login'));
         }
 
@@ -27,14 +33,12 @@ class EnsureUserIsAdmin
             abort(403, __('auth.admin_only'));
         }
 
-        $storefrontUser = Auth::guard('web')->user();
+        $response = $next($request);
 
-        if ($storefrontUser instanceof User && ! $storefrontUser->is($user)) {
-            Auth::guard('admin')->logout();
-
-            return redirect()->guest(route('admin.login'));
+        if ($response->isSuccessful()) {
+            $this->returnLocation->remember($request, $user);
         }
 
-        return $next($request);
+        return $response;
     }
 }

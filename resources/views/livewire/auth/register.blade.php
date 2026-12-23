@@ -92,7 +92,7 @@
     <div class="mt-5 border-t border-border pt-4 text-center">
         <p class="text-sm text-muted-foreground">
             لديك حساب بالفعل؟
-            <a href="{{ route('login') }}" class="font-semibold text-link hover:underline">تسجيل الدخول</a>
+            <a href="{{ route('login') }}" wire:navigate class="font-semibold text-link hover:underline">تسجيل الدخول</a>
         </p>
     </div>
 </div>

@@ -189,6 +189,11 @@ return [
     */
 
     'attributes' => [
+        'description' => 'وصف المنتج',
+        'price' => 'السعر',
+        'currency' => 'العملة',
+        'is_active' => 'حالة المنتج',
+        'image' => 'صورة المنتج',
         'name' => 'الاسم',
         'email' => 'البريد الإلكتروني',
         'password' => 'كلمة المرور',

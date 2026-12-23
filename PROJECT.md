@@ -57,7 +57,7 @@ Each adapter handles its provider API, authentication, request/response translat
 
 The storefront lets authenticated users browse active products, create orders, and proceed to payment. The admin dashboard provides operational views for products, orders, payments, attempts, refunds, gateway configuration status, and webhook events without exposing secrets or sensitive provider payloads.
 
-Products record the user who created them through `created_by`. Creation workflows assign this value from the authenticated user on the server side; it is never trusted from client input and is not a product-ownership concept.
+Products record their administrator owner through `created_by`. Creation workflows assign this value from the authenticated admin guard on the server; administrators can only view and manage their own products. Products without an identifiable creator remain safely inaccessible to dashboard management, and storefront visibility is governed by product status.
 
 Dashboard authentication, profile, and user-management forms use Livewire components for in-page validation and updates. Authorization is enforced with policies, and Arabic validation messages are provided from `lang/ar`. The application locale and fallback locale are Arabic.
 
@@ -194,8 +194,12 @@ Application notifications use Laravel's built-in Notification system and databas
 
 - Pest feature tests cover schema constraints, ULID keys, relationships, enum casts, notification polymorphism, payment/refund relationships, and webhook deduplication, with workflow tests added as services are implemented.
 - Use factories and `RefreshDatabase` with the in-memory SQLite test database.
-- Run Laravel Pint and the relevant Pest tests after changes.
+- Request permission before running Laravel Pint, Pest tests, or other verification commands, as defined in the Tool Permission Policy.
 
 ## 14. Scope Boundaries
 
 Out of scope unless explicitly approved: accounting ledgers, wallets, subscriptions, full inventory or e-commerce suites, complex permissions platforms, automatic support for arbitrary providers without adapter code, and unnecessary infrastructure or abstractions.
+
+## 15. Tool Permission Policy
+
+Do not execute tools or resource-intensive operations automatically. Before using terminal or shell commands, Artisan, Composer, npm, tests, browser automation, database operations, migrations, seeders, external services, APIs, network requests, or other significant operations, briefly explain the purpose and request the user's permission. Group related operations into one request, and call out potentially expensive work separately. Do not run an operation before asking. Reading and editing project files that are part of an explicitly authorized implementation task are covered by that task; do not assume permission for unrelated work. If permission is declined, continue only with work that does not require it and report what is blocked.

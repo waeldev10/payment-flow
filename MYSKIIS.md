@@ -476,7 +476,9 @@ Before writing tests, inspect the existing testing setup, installed Pest version
 - Use Unit Tests where they provide meaningful isolation.
 - Test both successful and unsuccessful scenarios.
 - Do not rely exclusively on manual verification.
-- Run relevant tests after every meaningful change.
+- Before running tests, show a concise native Codex approval prompt with the exact targeted command or commands and wait for explicit approval, following Section 10.
+- After approval, inspect failures and application errors, fix implementation defects or incorrect test expectations when actual behavior is wrong, and rerun relevant tests without requesting approval again within the same approved verification scope.
+- Do not weaken or delete tests to obtain passing results. Obtain separate approval before expanding to a full suite.
 
 ### 6.2 Payment Tests
 
@@ -563,8 +565,10 @@ Do not assume that a factory exists without checking.
 
 After implementation:
 
-- Run the most relevant tests.
-- Run the broader test suite when appropriate.
+- Propose the most relevant tests and request permission before running them.
+- Explain separately if a broader test suite is recommended.
+- Include exact commands in the native Codex approval prompt and wait for explicit approval before execution.
+- Approval covers diagnosis, fixes, and relevant reruns within the approved scope; request approval again only when expanding that scope.
 - Report exactly which commands were executed.
 - Report failures honestly.
 - Do not claim that tests passed if they were not executed.
@@ -710,13 +714,7 @@ Do not weaken existing assertions to make tests pass.
 
 ### Step 9: Run Validation
 
-Run relevant tests.
-
-Run Laravel Pint when appropriate and available.
-
-Run other relevant project checks when necessary.
-
-Do not run destructive commands or reset databases unless explicitly authorized.
+Before running tests, Laravel Pint, npm builds, browser automation, or other validation commands, show a concise native Codex approval prompt with the exact command or commands and wait for permission under Section 10. Mention full test suites and other potentially expensive checks separately. Do not run checks before receiving permission. After approval, diagnosis, fixes, and reruns remain covered only within the approved verification scope.
 
 ### Step 10: Review the Changes
 
@@ -817,26 +815,15 @@ When an existing implementation conflicts with this document, inspect the situat
 
 ## 10. Command Execution Authorization
 
-For approved development and verification work, agents are authorized to execute the commands and file operations required to complete the task and verify the result.
+Do not execute tools or expensive operations automatically. Before using terminal or shell commands, Artisan, Composer, npm, tests, browser automation or inspection, database inspection or modification, migrations, seeders, external services, APIs, network requests, or any other operation that consumes significant resources or may change the environment:
 
-### Allowed operations
+1. Briefly explain what you intend to do and why.
+2. For Pest, Pint, npm builds, and browser automation, show a concise native Codex approval prompt containing the exact command or operation and wait for the user's explicit approval. Never execute first and ask afterward.
+3. Group related operations in one request. Call out potentially expensive work separately, especially full test suites, browser automation, dependency installation, and database operations.
+4. Once verification is approved, diagnosis, fixes, and relevant reruns are covered within that same scope; request approval again before expanding it.
+5. If permission is not granted, do not execute the operation. Continue only with work that can proceed safely and explain what is blocked.
 
-- Read, search, inspect, and edit project files using workspace tools.
-- Run relevant PHP, Artisan, Composer, npm, Node, Pest/PHPUnit, Pint and formatter, linter, static analyzer, build, and development-server commands.
-- Run relevant local or test migrations and seeders, and perform safe database inspection/query operations.
-- Run `npm run build` only when a frontend change or verification genuinely requires compiled assets.
-- Delete, move, or reorganize files and tests when explicitly requested, while preserving coverage.
-- Use read-only Git commands freely; commit, push, amend, or create pull requests only when explicitly requested.
-
-### Safety constraints
-
-- Never expose, log, or commit secrets, credentials, tokens, or `.env` contents, and never modify `.env`.
-- Never run destructive database operations such as `migrate:fresh`, `migrate:reset`, dropping tables, or deleting production data unless explicitly requested and confirmed safe; never target production with development commands.
-- Do not install, upgrade, or replace dependencies without owner approval.
-- Do not bypass authentication or authorization, weaken security protections, or weaken assertions to make tests pass.
-- Do not use browser automation unless explicitly requested.
-- Explain any irreversible or database-changing operation before executing it when required by the task, especially local migration-history adjustments.
-- Run only commands relevant to the task and report the exact commands and actual outcomes. Never claim a command, test, migration, or build succeeded unless it was actually executed.
+Reading and editing project source files within an explicitly authorized implementation task follow the permission granted for that task. Do not infer permission for unrelated work. Preserve all existing safety rules: never expose secrets or `.env` contents or modify `.env`; never perform destructive database operations or target production without explicit authorization and safe confirmation; do not install or change dependencies without owner approval; do not weaken security or tests; and report only commands and results that actually occurred.
 
 ---
 

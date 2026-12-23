@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Models\Product;
 use App\Models\User;
 use App\Notifications\Channels\DatabaseChannel;
 use App\Observers\UserObserver;
+use App\Policies\ProductPolicy;
 use App\Policies\UserPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -35,10 +37,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        config()->set('livewire.navigate.progress_bar_color', 'var(--ui-primary)');
+
         $this->configureDefaults();
         $this->configureRateLimiting();
 
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Product::class, ProductPolicy::class);
 
         User::observe(UserObserver::class);
 

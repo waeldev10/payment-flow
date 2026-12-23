@@ -18,9 +18,11 @@
     @stack('css')
 </head>
 <body
-    x-data="{ mobileMenu: false, accountMenu: false }"
-    @keydown.escape.window="mobileMenu = false; accountMenu = false"
-    x-on:livewire:navigated.window="mobileMenu = false; accountMenu = false"
+    x-data="{ mobileMenu: false }"
+    x-effect="document.body.classList.toggle('overflow-hidden', mobileMenu)"
+    @keydown.escape.window="mobileMenu = false"
+    @resize.window="if (window.innerWidth >= 1024) mobileMenu = false"
+    x-on:livewire:navigated.window="mobileMenu = false"
     class="flex min-h-screen flex-col bg-background text-foreground antialiased"
 >
     <a
@@ -37,6 +39,7 @@
             <nav class="hidden items-center gap-1 lg:flex" aria-label="التنقل الرئيسي">
                 <a
                     href="{{ route('home') }}"
+                    wire:navigate
                     @if (request()->routeIs('home')) aria-current="page" @endif
                     @class([
                         'rounded-lg px-3 py-2 text-sm font-semibold transition-colors',
@@ -46,16 +49,18 @@
                 >
                     الرئيسية
                 </a>
-                <a href="{{ route('home') }}#products" class="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <a href="{{ route('products.index') }}" wire:navigate @if (request()->routeIs('products.*')) aria-current="page" @endif class="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                     المنتجات
                 </a>
-                <a href="{{ route('home') }}#how" class="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <a href="{{ route('home') }}#how" class="rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" wire:navigate>
                     كيف يعمل
                 </a>
             </nav>
 
-            <div class="ms-auto flex items-center gap-2">
-                <x-theme.theme-toggle variant="icon" class="hidden sm:block" />
+            <div class="ms-auto flex shrink-0 items-center gap-2">
+                <x-theme.theme-toggle variant="icon" class="hidden h-9 w-9 sm:block" />
+
+                <x-ui.date-time id="storefront-date-popover" :compact="true" />
 
                 @auth('web')
                     <livewire:notifications.bell variant="compact" guard="web" />
@@ -70,86 +75,7 @@
                             إنشاء حساب
                         </x-ui.button>
                     @else
-                        <div class="relative" @click.outside="accountMenu = false">
-                            <button
-                                type="button"
-                                @click="accountMenu = !accountMenu"
-                                class="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-                                aria-haspopup="menu"
-                                :aria-expanded="accountMenu ? 'true' : 'false'"
-                            >
-                                <span class="grid h-6 w-6 place-items-center rounded-md bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">
-                                    {{ mb_substr(auth('web')->user()->name, 0, 1) }}
-                                </span>
-                                <span class="max-w-28 truncate">{{ auth('web')->user()->name }}</span>
-                                <x-icon name="chevron-down" class="h-3.5 w-3.5 text-muted-foreground" />
-                            </button>
-
-                            <div
-                                x-show="accountMenu"
-                                x-cloak
-                                x-transition:enter="transition ease-out duration-150"
-                                x-transition:enter-start="opacity-0 -translate-y-1"
-                                x-transition:enter-end="opacity-100 translate-y-0"
-                                x-transition:leave="transition ease-in duration-100"
-                                x-transition:leave-start="opacity-100 translate-y-0"
-                                x-transition:leave-end="opacity-0 -translate-y-1"
-                                role="menu"
-                                class="dropdown-surface absolute end-0 top-full z-50 mt-2 w-56 rounded-xl bg-surface p-1.5"
-                            >
-                                <div class="border-b border-border px-3 py-2">
-                                    <p class="truncate text-xs font-bold text-foreground">{{ auth('web')->user()->name }}</p>
-                                    <p class="truncate text-[11px] text-muted-foreground" dir="ltr">{{ auth('web')->user()->email }}</p>
-                                </div>
-
-                                <div class="mt-1 space-y-0.5">
-                                    <a
-                                        href="{{ route('profile.show') }}"
-                                        @click="accountMenu = false"
-                                        role="menuitem"
-                                        class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                                    >
-                                        <x-icon name="user" class="h-4 w-4 text-muted-foreground" />
-                                        <span>الملف الشخصي</span>
-                                    </a>
-
-                                    <a
-                                        href="{{ route('notifications.index') }}"
-                                        @click="accountMenu = false"
-                                        role="menuitem"
-                                        class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                                    >
-                                        <x-icon name="bell" class="h-4 w-4 text-muted-foreground" />
-                                        <span>الإشعارات</span>
-                                    </a>
-
-                                    @if (auth('web')->user()->role->isAdmin())
-                                        <a
-                                            href="{{ route('admin.login') }}"
-                                            @click="accountMenu = false"
-                                            role="menuitem"
-                                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
-                                        >
-                                            <x-icon name="layout-dashboard" class="h-4 w-4" />
-                                            <span>لوحة التحكم</span>
-                                        </a>
-                                    @endif
-
-                                    <form method="POST" action="{{ route('logout') }}" role="none">
-                                        @csrf
-                                        <button
-                                            type="submit"
-                                            role="menuitem"
-                                            @click="accountMenu = false"
-                                            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
-                                        >
-                                            <x-icon name="log-out" class="h-4 w-4" />
-                                            <span>تسجيل الخروج</span>
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
+                        <x-storefront.profile-menu />
                     @endguest
                 </div>
 
@@ -167,7 +93,9 @@
             </div>
         </div>
 
-        <div
+    </header>
+
+    <div
             x-show="mobileMenu"
             x-cloak
             x-transition:enter="transition ease-out duration-150"
@@ -177,16 +105,17 @@
             x-transition:leave-start="opacity-100 translate-y-0"
             x-transition:leave-end="opacity-0 -translate-y-1"
             id="mobile-navigation"
-            class="absolute inset-x-0 top-full z-40 border-b border-border bg-surface/95 shadow-sm shadow-black/5 backdrop-blur-md dark:shadow-black/40 lg:hidden"
+            @click.self="mobileMenu = false"
+            class="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto overscroll-contain border-t border-border/70 bg-background/90 shadow-xl shadow-black/10 backdrop-blur-xl lg:hidden"
         >
             <nav class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6" aria-label="التنقل الرئيسي للجوال">
-                <a href="{{ route('home') }}" @click="mobileMenu = false" @if (request()->routeIs('home')) aria-current="page" @endif @class([
+                <a href="{{ route('home') }}" wire:navigate @click="mobileMenu = false" @if (request()->routeIs('home')) aria-current="page" @endif @class([
                     'rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors',
                     'bg-primary/10 text-primary' => request()->routeIs('home'),
                     'text-foreground hover:bg-muted' => ! request()->routeIs('home'),
                 ])>الرئيسية</a>
-                <a href="{{ route('home') }}#products" @click="mobileMenu = false" class="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted">المنتجات</a>
-                <a href="{{ route('home') }}#how" @click="mobileMenu = false" class="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted">كيف يعمل</a>
+                <a href="{{ route('products.index') }}" @click="mobileMenu = false" class="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted" wire:navigate>المنتجات</a>
+                <a href="{{ route('home') }}#how" @click="mobileMenu = false" class="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted" wire:navigate>كيف يعمل</a>
 
                 <div class="mt-3 space-y-3 border-t border-border pt-4">
                     <x-theme.theme-toggle variant="segmented" class="w-fit" />
@@ -201,12 +130,12 @@
                             </x-ui.button>
                         </div>
                     @else
-                        <a href="{{ route('profile.show') }}" @click="mobileMenu = false" class="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+                        <a href="{{ route('profile.show') }}" @click="mobileMenu = false" class="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted" wire:navigate>
                             <x-icon name="user" class="h-4 w-4 text-muted-foreground" />
                             <span>الملف الشخصي</span>
                         </a>
 
-                        <a href="{{ route('notifications.index') }}" @click="mobileMenu = false" class="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+                        <a href="{{ route('notifications.index') }}" @click="mobileMenu = false" class="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted" wire:navigate>
                             <x-icon name="bell" class="h-4 w-4 text-muted-foreground" />
                             <span>الإشعارات</span>
                         </a>
@@ -222,7 +151,6 @@
                 </div>
             </nav>
         </div>
-    </header>
 
     <main id="main-content" class="flex-1">
         @yield('content')

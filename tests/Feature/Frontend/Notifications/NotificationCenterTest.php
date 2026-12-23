@@ -30,7 +30,9 @@ it('shows only the authenticated user notifications and paginates them', functio
     $component = Livewire::actingAs($owner)
         ->test(NotificationsIndex::class)
         ->assertSee('Owner User')
-        ->assertDontSee('Other Secret User');
+        ->assertDontSee('Other Secret User')
+        ->assertDontSee('قائمة الإشعارات')
+        ->assertDontSee('جميع الإشعارات مقروءة');
 
     $paginator = $component->instance()->notifications;
 

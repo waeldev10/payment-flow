@@ -41,7 +41,15 @@ class Register extends Component
             'message' => 'تم إنشاء حسابك وتفعيله بنجاح.',
         ]);
 
-        $this->redirect(route('profile.show'), navigate: true);
+        $intended = session()->pull('url.intended');
+        $path = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
+        $destination = is_string($path)
+            && ! str_starts_with($path, '/dashboard')
+            && ! str_starts_with($path, '/admin')
+                ? $intended
+                : route('profile.show');
+
+        $this->redirect($destination, navigate: true);
     }
 
     public function render(): View
