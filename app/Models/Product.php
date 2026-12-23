@@ -21,8 +21,33 @@ class Product extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
+    }
+
+    /**
+     * Format the product price for display using minor currency units.
+     */
+    public function formattedPrice(): string
+    {
+        $minor = max(0, (int) $this->price);
+        $major = intdiv($minor, 100);
+        $fraction = $minor % 100;
+
+        $amount = $major.'.'.str_pad((string) $fraction, 2, '0', STR_PAD_LEFT);
+
+        $labels = [
+            'USD' => 'دولار',
+            'SAR' => 'ريال',
+            'YER' => 'ريال يمني',
+        ];
+
+        $label = $labels[$this->currency] ?? $this->currency;
+
+        return "{$amount} {$label}";
     }
 }

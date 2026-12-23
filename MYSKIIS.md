@@ -248,6 +248,7 @@ Security rules are mandatory.
 - Store API keys, secret keys, tokens, and webhook secrets in `.env` and Laravel configuration.
 - Never hardcode real credentials in application code.
 - Never commit real secrets to Git.
+- Never modify `.env`; document new configuration keys in `.env.example` instead.
 - Never return secrets through API responses.
 - Never expose credentials in logs or exception messages.
 - Do not store secrets in ordinary database configuration records.
@@ -454,8 +455,9 @@ Avoid:
 
 ### 5.7 Existing Files and Tests
 
-- Do not delete existing files without my approval.
-- Do not delete or weaken existing tests without my approval.
+- Do not delete existing files without explicit owner approval.
+- Approved tasks may delete, move, or reorganize files and tests when the owner requests it, provided behavior coverage is preserved.
+- Never weaken assertions to make tests pass.
 - Do not overwrite unrelated implementation.
 - Avoid unrelated formatting or refactoring changes.
 
@@ -813,7 +815,32 @@ When an existing implementation conflicts with this document, inspect the situat
 
 ---
 
-## 10. Open-Source Contribution Standards
+## 10. Command Execution Authorization
+
+For approved development and verification work, agents are authorized to execute the commands and file operations required to complete the task and verify the result.
+
+### Allowed operations
+
+- Read, search, inspect, and edit project files using workspace tools.
+- Run relevant PHP, Artisan, Composer, npm, Node, Pest/PHPUnit, Pint and formatter, linter, static analyzer, build, and development-server commands.
+- Run relevant local or test migrations and seeders, and perform safe database inspection/query operations.
+- Run `npm run build` only when a frontend change or verification genuinely requires compiled assets.
+- Delete, move, or reorganize files and tests when explicitly requested, while preserving coverage.
+- Use read-only Git commands freely; commit, push, amend, or create pull requests only when explicitly requested.
+
+### Safety constraints
+
+- Never expose, log, or commit secrets, credentials, tokens, or `.env` contents, and never modify `.env`.
+- Never run destructive database operations such as `migrate:fresh`, `migrate:reset`, dropping tables, or deleting production data unless explicitly requested and confirmed safe; never target production with development commands.
+- Do not install, upgrade, or replace dependencies without owner approval.
+- Do not bypass authentication or authorization, weaken security protections, or weaken assertions to make tests pass.
+- Do not use browser automation unless explicitly requested.
+- Explain any irreversible or database-changing operation before executing it when required by the task, especially local migration-history adjustments.
+- Run only commands relevant to the task and report the exact commands and actual outcomes. Never claim a command, test, migration, or build succeeded unless it was actually executed.
+
+---
+
+## 11. Open-Source Contribution Standards
 
 Payment Flow is an open-source project.
 
@@ -835,7 +862,7 @@ Do not make changes to contribution guidelines, licensing, or repository governa
 
 ---
 
-## 11. Final Mandatory Rule
+## 12. Final Mandatory Rule
 
 The most important rule is:
 

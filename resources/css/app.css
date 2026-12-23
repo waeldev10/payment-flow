@@ -11,6 +11,51 @@
     display: none !important;
 }
 
+.is-loading-hidden {
+    display: none !important;
+}
+
+.ui-select-trigger {
+    border-color: var(--ui-input);
+}
+
+.ui-select-trigger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
+}
+
+.ui-select-trigger:focus-visible {
+    border-color: var(--ui-ring);
+}
+
+.ui-select-trigger[aria-expanded='true'] {
+    border-color: var(--ui-primary);
+    background-color: color-mix(in srgb, var(--ui-primary) 5%, var(--ui-surface));
+}
+
+.ui-select-trigger[aria-invalid='true'] {
+    border-color: var(--ui-destructive);
+}
+
+.ui-select-option {
+    color: var(--ui-muted-foreground);
+}
+
+.ui-select-option:hover,
+.ui-select-option[data-active='true'] {
+    background-color: var(--ui-muted);
+    color: var(--ui-foreground);
+}
+
+.ui-select-option[data-selected='true'] {
+    background-color: color-mix(in srgb, var(--ui-primary) 10%, transparent);
+    color: var(--ui-foreground);
+}
+
+.ui-select-option[data-selected='true']:hover,
+.ui-select-option[data-selected='true'][data-active='true'] {
+    background-color: color-mix(in srgb, var(--ui-primary) 16%, transparent);
+}
+
 /*
  * The dashboard sidebar is an off-canvas drawer on small screens and a normal
  * flex column on desktop. The media query wins over x-cloak / x-show so the

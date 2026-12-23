@@ -1,7 +1,7 @@
 @php
-    $admin = auth()->user();
-    $adminName = $admin?->name ?? 'وائل البحري';
-    $adminEmail = $admin?->email ?? 'admin@paymentflow.test';
+    $admin = auth('admin')->user();
+    $adminName = $admin?->name ?? 'المشرف';
+    $adminEmail = $admin?->email ?? '';
     $adminInitial = mb_substr($adminName, 0, 1);
     $adminAvatar = $admin?->avatar ?? null;
     $adminAvatarUrl = null;
@@ -62,7 +62,9 @@
             </span>
             <span class="min-w-0">
                 <span class="block truncate text-sm font-bold text-foreground">{{ $adminName }}</span>
-                <span class="block truncate text-[11px] text-muted-foreground" dir="ltr">{{ $adminEmail }}</span>
+                @if ($adminEmail !== '')
+                    <span class="block truncate text-[11px] text-muted-foreground" dir="ltr">{{ $adminEmail }}</span>
+                @endif
             </span>
         </div>
 
@@ -89,16 +91,18 @@
                 <span>الإعدادات</span>
             </a>
 
-            <button
-                type="button"
-                role="menuitem"
-                disabled
-                title="تسجيل الخروج غير مفعّل في واجهة العرض"
-                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-destructive/60"
-            >
-                <x-icon name="log-out" class="h-4 w-4" />
-                <span>تسجيل الخروج</span>
-            </button>
+            <form method="POST" action="{{ route('admin.logout') }}" role="none">
+                @csrf
+                <button
+                    type="submit"
+                    role="menuitem"
+                    @click="open = false"
+                    class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+                >
+                    <x-icon name="log-out" class="h-4 w-4" />
+                    <span>تسجيل الخروج</span>
+                </button>
+            </form>
         </div>
     </div>
 </div>

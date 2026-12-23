@@ -8,7 +8,7 @@
 
         <x-ui.page-header title="الطلبات">
 
-            <x-ui.button :flat="true" type="button" variant="secondary" size="sm">
+            <x-ui.button :flat="true" type="button" variant="secondary" size="md">
                 <x-icon name="download" class="h-4 w-4" />
                 تصدير العرض
             </x-ui.button>

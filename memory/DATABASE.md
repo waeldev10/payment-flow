@@ -8,7 +8,7 @@ This document describes the implemented database design for Payment Flow. It ref
 - **Foreign keys:** compatible ULID columns (`foreignUlid`). Important financial relationships use `restrictOnDelete()`.
 - **Money:** stored as `unsignedBigInteger` in the currency's minor unit (e.g. USD $100.00 = `10000`). No `decimal` or floating-point columns or arithmetic for financial calculations.
 - **Currency:** `char(3)` ISO 4217 code. Supported currencies are centrally configured in `config/payment.php`: `USD`, `SAR`, `YER`. Default is `USD`. Clients/users cannot supply arbitrary currency codes.
-- **Soft deletes:** products, payment gateways, orders, order items, payments, payment attempts, refunds, and webhook events use `deleted_at`. Users are not soft-deleted at this stage. Notifications are not soft-deleted.
+- **Soft deletes:** users, products, payment gateways, orders, order items, payments, payment attempts, refunds, webhook events, and notifications use `deleted_at`.
 - **Statuses and roles:** string columns cast to PHP string-backed enums in `app/Enums`.
 - **Snapshots:** order items preserve purchase-time product name and prices; orders preserve a `customer_email` snapshot.
 - **Unique identifiers with soft deletes:** unique constraints remain enforced after soft deletion, preventing reuse of financial identifiers and event IDs.
@@ -45,12 +45,16 @@ Purpose: application accounts for customers and administrators. Guest checkout i
 | `password` | string | `hashed` cast; hidden |
 | `role` | string(32) | default `customer`; cast to `UserRole` |
 | `remember_token` | string nullable | hidden |
+| `deleted_at` | timestamp nullable | soft delete |
 | `created_at`, `updated_at` | timestamps | |
 
-- Model: `App\Models\User` extends `Authenticatable`, uses `HasUlids`, `HasFactory`, `HasApiTokens`, `Notifiable`.
+- Model: `App\Models\User` extends `Authenticatable`, uses `HasUlids`, `HasFactory`, `HasApiTokens`, `Notifiable`, `SoftDeletes`.
 - Fillable: `name`, `email`, `password`, `role`. Hidden: `password`, `remember_token`.
-- No soft deletes.
-- Relationships: `orders()` has many `Order`; Sanctum `tokens()` polymorphic many; Laravel `notifications()` polymorphic many.
+- The `deleted_at` column is defined directly in the original `0001_01_01_000000_create_users_table.php` migration; there is no separate add-deleted-at migration. Existing databases created before this consolidation must have `deleted_at` added manually (or be re-migrated from scratch) before soft-delete features are used.
+- Soft deletes are enabled; soft-deleted users cannot authenticate. Administrators can restore soft-deleted users from the dashboard. An admin cannot delete their own account, and the last active admin cannot be deleted. An admin cannot demote their own account, and the last active admin cannot be demoted.
+- When editing a user, the dashboard hides the role field only for the signed-in administrator and rejects forged self-role changes server-side; name and email remain editable. Roles of other administrators and customers remain editable, while the last-active-admin protection is preserved. New administrators can still be created with a role.
+- `DefaultAdminSeeder` creates the initial administrator from `DEFAULT_ADMIN_*` environment variables using `CreateUserService`. It is idempotent: an existing active admin with the configured email is left unchanged, while an existing customer or soft-deleted user with that email causes a safe failure (no promotion, restoration, or password overwrite).
+- Relationships: `orders()` has many `Order`; Sanctum `tokens()` polymorphic many; Laravel `notifications()` polymorphic many. `Order::user()` and `Product::creator()` include soft-deleted users via `withTrashed()` so historical records remain linked.
 - Role changes must be authorized server-side; mass assignment of `role` must not be exposed to untrusted registration input.
 
 Supporting auth/framework tables:
@@ -80,9 +84,9 @@ Purpose: sellable products for the demonstration storefront. Products also recor
 
 - Index: (`is_active`, `created_at`).
 - Model: `App\Models\Product`, fillable includes `created_by`, casts `price` integer and `is_active` boolean, uses `HasUlids` and `SoftDeletes`.
-- Relationships: `creator()` belongs to `User` via `created_by`; `User::createdProducts()` is the inverse.
+- Relationships: `creator()` belongs to `User` via `created_by` (includes soft-deleted users); `User::createdProducts()` is the inverse.
 - The product creator is not a product owner concept; creation workflows must assign `created_by` from the authenticated user and never trust client input.
-- A user cannot be deleted while products created by that user still reference them.
+- A user can be soft-deleted while products created by that user still reference them; a permanent delete is restricted while products reference the user.
 - No categories.
 - Product deletion is soft by default; a hard delete sets `order_items.product_id` to null while preserving item snapshots.
 
@@ -129,7 +133,7 @@ Purpose: a user's purchase request and payment/refund state.
 
 - Indexes: (`user_id`, `status`) and (`user_id`, `created_at`).
 - Model: `App\Models\Order`, enum cast for `status`, integer casts for amounts, datetime cast for `paid_at`, uses `HasUlids` and `SoftDeletes`.
-- Relationships: `user()` belongs to `User`; `items()` has many `OrderItem`; `payments()` has many `Payment`.
+- Relationships: `user()` belongs to `User` (includes soft-deleted users); `items()` has many `OrderItem`; `payments()` has many `Payment`.
 - Order deletion is restricted at the database level.
 
 ### 3.5 `order_items`
@@ -258,23 +262,28 @@ Purpose: ordinary Laravel database notifications for user-facing application mes
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | ULID PK | generated as ULID by the ULID-aware database channel |
-| `type` | string | notification class / database type |
-| `notifiable_type` | string | polymorphic type |
-| `notifiable_id` | ULID | polymorphic ULID key |
-| `data` | json | notification payload |
-| `read_at` | timestamp nullable | |
-| `created_at`, `updated_at` | timestamps | |
+| `id` | `char(26)` PK, not null | ULID primary key generated by the ULID-aware database channel |
+| `type` | `varchar(255)`, not null | notification class / database type |
+| `notifiable_type` | `varchar(255)`, not null | polymorphic type |
+| `notifiable_id` | `char(26)`, not null | polymorphic ULID key |
+| `data` | `json`, not null | notification payload |
+| `read_at` | `timestamp`, nullable | read timestamp |
+| `created_at` | `timestamp`, nullable | creation timestamp |
+| `updated_at` | `timestamp`, nullable | last update timestamp |
+| `deleted_at` | `timestamp`, nullable | soft-delete timestamp |
 
-- Polymorphic index on (`notifiable_type`, `notifiable_id`) via `ulidMorphs('notifiable')`.
+- Primary key: unique index on `id`.
+- Composite index: non-unique B-tree index `notifications_notifiable_type_notifiable_id_index` on (`notifiable_type`, `notifiable_id`) created by `ulidMorphs('notifiable')`.
+- No foreign keys, check constraints, or triggers; the polymorphic pair is intentionally not unique.
 - Uses Laravel's built-in `DatabaseNotification` model, `Notifiable` trait on `User`, and `database` channel.
 - No custom notification engine or notification enum.
-- Notifications are not soft-deleted and not tied to webhook processing.
+- Notifications are soft-deleted for the user-facing trash flow and are not tied to webhook processing.
+- The `deleted_at` column is defined directly in `2026_12_20_202018_create_notifications_table.php`; there is no separate add-deleted-at migration or compatibility migration. Existing databases created before this consolidation must have `deleted_at` added manually (or be re-migrated from scratch) before notification trash features are used.
 
 ## 4. Relationship Overview
 
-- `User` 1—N `Order` (restrict user deletion).
-- `User` 1—N `Product` as creator via `created_by` (restrict user deletion); `Product::creator()` is the inverse.
+- `User` 1—N `Order` (restrict user permanent deletion; users are soft-deleted by default).
+- `User` 1—N `Product` as creator via `created_by` (restrict user permanent deletion; users are soft-deleted by default); `Product::creator()` is the inverse and includes soft-deleted users.
 - `Order` 1—N `OrderItem`; `OrderItem` N—1 `Order` (restrict order deletion).
 - `Product` 1—N `OrderItem` (optional; product hard delete nulls `product_id`, soft delete preserves reference).
 - `Order` 1—N `Payment`.
@@ -330,7 +339,7 @@ Purpose: ordinary Laravel database notifications for user-facing application mes
 | Subject | Gateway, optional attempt/refund | Polymorphic notifiable (e.g. User) |
 | Deduplication | Unique (`gateway_id`, `event_id`) | None required |
 | Processing | Status, attempts, retries, payload | Laravel `read_at`, `data` |
-| Soft deletes | Yes | No |
+| Soft deletes | Yes | Yes |
 
 Every webhook does not automatically create a user notification. Notifications are generated intentionally for meaningful events such as payment success or refund completion.
 

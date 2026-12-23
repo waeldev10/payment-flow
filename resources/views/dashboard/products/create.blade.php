@@ -8,7 +8,7 @@
 
         <x-ui.page-header title="إضافة منتج">
 
-            <x-ui.button :flat="true" :href="route('dashboard.products.index')" variant="secondary" size="sm">
+            <x-ui.button :flat="true" :href="route('dashboard.products.index')" variant="secondary" size="md">
 
                 <x-icon name="arrow-right" class="h-4 w-4" />
                 العودة للمنتجات

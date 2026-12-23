@@ -1,59 +1,121 @@
-@props(['users' => []])
+@props(['users', 'deleted' => false, 'filters' => [], 'filtered' => false])
 
 <div class="ui-scrollbar overflow-x-auto">
-    <table class="min-w-[900px] w-full text-start text-sm">
+    <table class="min-w-[940px] w-full border-collapse text-center text-sm">
         <thead>
-            <tr class="border-b border-border text-[11px] font-semibold text-muted-foreground">
-                <th scope="col" class="px-5 py-3 text-start">الاسم</th>
-                <th scope="col" class="px-5 py-3 text-start">البريد الإلكتروني</th>
-                <th scope="col" class="px-5 py-3 text-start">الدور</th>
-                <th scope="col" class="px-5 py-3 text-start">الحالة</th>
-                <th scope="col" class="px-5 py-3 text-start">تاريخ الانضمام</th>
-                <th scope="col" class="px-5 py-3 text-end">الإجراءات</th>
+            <tr class="bg-primary text-primary-foreground">
+                <th scope="col" class="w-14 whitespace-nowrap border-b border-accent/50 px-4 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">#</th>
+                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">الاسم</th>
+                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">البريد الإلكتروني</th>
+                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">الدور</th>
+                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">تاريخ الانضمام</th>
+                @if ($deleted)
+                    <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">تاريخ الحذف</th>
+                @endif
+                <th scope="col" class="whitespace-nowrap border-b border-accent/50 px-5 py-3.5 text-center text-[11px] font-semibold text-primary-foreground/85">الإجراءات</th>
             </tr>
         </thead>
 
         <tbody>
-            @foreach ($users as $user)
-                <tr class="transition-colors hover:bg-muted/40">
-                    <td class="whitespace-nowrap px-5 py-3.5">
-                        <div class="flex items-center gap-3">
+            @forelse ($users as $user)
+                <tr wire:key="user-{{ $user->id }}" class="border-b border-border/70 transition-colors last:border-0 hover:bg-muted/40">
+                    <td class="w-14 whitespace-nowrap px-4 py-3.5 text-center align-middle text-xs font-semibold tabular-nums text-muted-foreground">
+                        {{ ($users->firstItem() ?? 1) + $loop->index }}
+                    </td>
+
+                    <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle">
+                        <div class="flex items-center justify-center gap-3">
                             <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary" aria-hidden="true">
-                                {{ mb_substr($user['name'], 0, 1) }}
+                                {{ mb_substr($user->name, 0, 1) }}
                             </span>
-                            <p class="text-sm font-semibold text-foreground">{{ $user['name'] }}</p>
+                            <p class="text-sm font-semibold text-foreground">{{ $user->name }}</p>
                         </div>
                     </td>
 
-                    <td class="whitespace-nowrap px-5 py-3.5 text-xs text-muted-foreground" dir="ltr">{{ $user['email'] }}</td>
-
-                    <td class="whitespace-nowrap px-5 py-3.5">
-                        <x-ui.status-badge :flat="true" :status="$user['role']" />
+                    <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle text-xs text-muted-foreground">
+                        <span dir="ltr" class="inline-block">{{ $user->email }}</span>
                     </td>
 
-                    <td class="whitespace-nowrap px-5 py-3.5">
-                        <x-ui.status-badge :flat="true" :status="$user['status']" />
+                    <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle">
+                        <x-ui.status-badge :status="$user->role->value" />
                     </td>
 
-                    <td class="whitespace-nowrap px-5 py-3.5 text-xs text-muted-foreground">
-                        {{ $user['created_at'] }}
+                    <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle text-xs text-muted-foreground">
+                        {{ $user->created_at?->format('Y/m/d') }}
                     </td>
 
-                    <td class="px-5 py-3.5">
-                        <div class="flex items-center justify-end gap-1">
-                            <button type="button" class="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="عرض المستخدم" title="عرض">
-                                <x-icon name="eye" class="h-4 w-4" />
-                            </button>
-                            <button type="button" class="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="تعديل المستخدم" title="تعديل">
-                                <x-icon name="pencil" class="h-4 w-4" />
-                            </button>
-                            <button type="button" class="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="خيارات إضافية" title="المزيد">
-                                <x-icon name="more-horizontal" class="h-4 w-4" />
-                            </button>
+                    @if ($deleted)
+                        <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle text-xs text-muted-foreground">
+                            {{ $user->deleted_at?->format('Y/m/d') }}
+                        </td>
+                    @endif
+
+                    <td class="whitespace-nowrap px-5 py-3.5 text-center align-middle">
+                        <div class="flex items-center justify-center gap-1.5">
+                            @if ($deleted)
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        data-user-name="{{ $user->name }}"
+                                        @click="$dispatch('user-action-requested', { action: 'restore', id: '{{ $user->id }}', name: $el.dataset.userName })"
+                                        class="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
+                                        aria-label="استعادة المستخدم"
+                                        title="استعادة"
+                                    >
+                                        <x-icon name="rotate-ccw" class="h-4 w-4" />
+                                    </button>
+
+                                    @if (auth('admin')->id() !== $user->id)
+                                        <button
+                                            type="button"
+                                            data-user-name="{{ $user->name }}"
+                                            @click="$dispatch('user-action-requested', { action: 'force-delete', id: '{{ $user->id }}', name: $el.dataset.userName })"
+                                            class="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-destructive/75 transition-colors hover:border-destructive/20 hover:bg-destructive/10 hover:text-destructive"
+                                            aria-label="حذف المستخدم نهائيا"
+                                            title="حذف نهائي"
+                                        >
+                                            <x-icon name="trash" class="h-4 w-4" />
+                                        </button>
+                                    @endif
+                                </div>
+                            @else
+                                <a
+                                    href="{{ route('dashboard.users.edit', array_merge(['user' => $user->id], $filters)) }}"
+                                    wire:navigate
+                                    class="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
+                                    aria-label="تعديل المستخدم"
+                                    title="تعديل"
+                                >
+                                    <x-icon name="pencil" class="h-4 w-4" />
+                                </a>
+
+                                @if (auth('admin')->id() !== $user->id)
+                                    <button
+                                        type="button"
+                                        data-user-name="{{ $user->name }}"
+                                        @click="$dispatch('user-action-requested', { action: 'delete', id: '{{ $user->id }}', name: $el.dataset.userName })"
+                                        class="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-destructive/20 hover:bg-destructive/10 hover:text-destructive"
+                                        aria-label="حذف المستخدم"
+                                        title="حذف"
+                                    >
+                                        <x-icon name="trash" class="h-4 w-4" />
+                                    </button>
+                                @endif
+                            @endif
                         </div>
                     </td>
                 </tr>
-            @endforeach
+            @empty
+                <tr>
+                    <td colspan="{{ $deleted ? 7 : 6 }}" class="px-5 py-8">
+                        <x-ui.empty-state
+                            icon="users"
+                            :title="$filtered ? 'لا يوجد مستخدمون مطابقون للبحث أو التصفية' : ($deleted ? 'لا يوجد مستخدمون محذوفون' : 'لا يوجد مستخدمون')"
+                            :description="$filtered ? 'جرب تغيير البحث أو خيارات التصفية.' : null"
+                        />
+                    </td>
+                </tr>
+            @endforelse
         </tbody>
     </table>
 </div>

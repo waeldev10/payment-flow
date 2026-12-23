@@ -42,6 +42,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        'admin' => [
+            'driver' => 'session',
+            'provider' => 'users',
+        ],
     ],
 
     /*
@@ -99,6 +104,55 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Login Rate Limiting
+    |--------------------------------------------------------------------------
+    |
+    | These values configure the named rate limiters used to protect the
+    | admin dashboard login form from brute-force attempts.
+    |
+    */
+
+    'login_throttle' => [
+        'email_ip_attempts' => (int) env('AUTH_LOGIN_THROTTLE_EMAIL_IP_ATTEMPTS', 5),
+        'ip_attempts' => (int) env('AUTH_LOGIN_THROTTLE_IP_ATTEMPTS', 20),
+        'decay_minutes' => (int) env('AUTH_LOGIN_THROTTLE_DECAY_MINUTES', 1),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Customer Login Rate Limiting
+    |--------------------------------------------------------------------------
+    |
+    | These values configure the named rate limiters used to protect the
+    | customer storefront login form from brute-force attempts.
+    |
+    */
+
+    'customer_login_throttle' => [
+        'email_ip_attempts' => (int) env('AUTH_CUSTOMER_LOGIN_THROTTLE_EMAIL_IP_ATTEMPTS', 5),
+        'ip_attempts' => (int) env('AUTH_CUSTOMER_LOGIN_THROTTLE_IP_ATTEMPTS', 20),
+        'decay_minutes' => (int) env('AUTH_CUSTOMER_LOGIN_THROTTLE_DECAY_MINUTES', 1),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Default Administrator
+    |--------------------------------------------------------------------------
+    |
+    | These values are used by the DefaultAdminSeeder to create the initial
+    | administrator account. The password must be provided via the
+    | environment and is never stored in source control.
+    |
+    */
+
+    'default_admin' => [
+        'name' => env('DEFAULT_ADMIN_NAME', 'System Administrator'),
+        'email' => env('DEFAULT_ADMIN_EMAIL'),
+        'password' => env('DEFAULT_ADMIN_PASSWORD'),
     ],
 
     /*

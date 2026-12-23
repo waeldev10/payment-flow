@@ -6,4 +6,17 @@ enum UserRole: string
 {
     case Customer = 'customer';
     case Admin = 'admin';
+
+    public function isAdmin(): bool
+    {
+        return $this === self::Admin;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
 }

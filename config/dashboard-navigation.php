@@ -89,7 +89,7 @@ return [
                 'label' => 'جميع المستخدمين',
                 'route' => 'dashboard.users.index',
                 'icon' => 'users',
-                'active' => ['dashboard.users.index'],
+                'active' => ['dashboard.users.index', 'dashboard.users.edit'],
                 'navigate' => true,
             ],
             [
@@ -110,6 +110,13 @@ return [
                 'route' => 'dashboard.profile.show',
                 'icon' => 'user-cog',
                 'active' => ['dashboard.profile.*'],
+                'navigate' => true,
+            ],
+            [
+                'label' => 'الإشعارات',
+                'route' => 'dashboard.notifications.index',
+                'icon' => 'bell',
+                'active' => ['dashboard.notifications.*'],
                 'navigate' => true,
             ],
             [

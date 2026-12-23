@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 test('database notifications use ulids and polymorphic user relationships', function () {
@@ -30,7 +31,8 @@ test('database notifications use ulids and polymorphic user relationships', func
 
     $stored = $user->notifications()->sole();
 
-    expect(Str::isUlid($stored->id))->toBeTrue()
+    expect(Schema::hasColumn('notifications', 'deleted_at'))->toBeTrue()
+        ->and(Str::isUlid($stored->id))->toBeTrue()
         ->and($stored->id)->toHaveLength(26)
         ->and($stored->type)->toBe($notification::class)
         ->and($stored->notifiable_type)->toBe($user->getMorphClass())
@@ -38,4 +40,10 @@ test('database notifications use ulids and polymorphic user relationships', func
         ->and($stored->data)->toBe(['message' => 'Payment succeeded.'])
         ->and($stored->read_at)->toBeNull()
         ->and($stored->notifiable->is($user))->toBeTrue();
+
+    $stored->delete();
+
+    expect($user->notifications()->count())->toBe(0)
+        ->and($user->notifications()->withTrashed()->count())->toBe(1)
+        ->and($user->notifications()->onlyTrashed()->sole()->id)->toBe($stored->id);
 });

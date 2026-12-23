@@ -4,12 +4,10 @@
 
 @section('content')
 
-    {{-- <div class="space-y-6"> --}}
+    <div class="space-y-6">
 
         <x-ui.page-header title="أحداث الويب هوك" />
 
-     
-
-    {{-- </div> --}}
+    </div>
 
 @endsection

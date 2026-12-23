@@ -9,13 +9,13 @@
         'failed' => ['label' => 'فشل', 'tone' => 'danger'],
         'cancelled' => ['label' => 'ملغي', 'tone' => 'neutral'],
         'expired' => ['label' => 'منتهي', 'tone' => 'neutral'],
-        'partially_refunded' => ['label' => 'مسترد جزئياً', 'tone' => 'info'],
+        'partially_refunded' => ['label' => 'مسترد جزئي', 'tone' => 'info'],
         'refunded' => ['label' => 'مسترد', 'tone' => 'primary'],
-        'active' => ['label' => 'مفعّل', 'tone' => 'success'],
-        'inactive' => ['label' => 'غير مفعّل', 'tone' => 'neutral'],
+        'active' => ['label' => 'مفعل', 'tone' => 'success'],
+        'inactive' => ['label' => 'غير مفعل', 'tone' => 'neutral'],
         'processed' => ['label' => 'تمت المعالجة', 'tone' => 'success'],
         'ignored' => ['label' => 'تم التجاهل', 'tone' => 'neutral'],
-        'customer' => ['label' => 'عميل', 'tone' => 'neutral'],
+        'customer' => ['label' => 'عميل', 'tone' => 'info'],
         'admin' => ['label' => 'مدير', 'tone' => 'accent'],
     ];
 

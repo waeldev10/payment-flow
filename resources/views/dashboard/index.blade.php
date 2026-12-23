@@ -9,7 +9,7 @@
 
         <x-ui.page-header title="لوحة التحكم">
 
-            <x-ui.button :flat="true" :href="route('dashboard.products.create')" size="sm">
+            <x-ui.button :flat="true" :href="route('dashboard.products.create')" size="md">
 
                 <x-icon name="plus" class="h-4 w-4" />
                 إضافة منتج

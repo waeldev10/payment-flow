@@ -1,5 +1,41 @@
 @php
     $sections = config('dashboard-navigation', []);
+    $currentRoute = (string) (request()->route()?->getName() ?? '');
+    $allItems = collect($sections)->flatMap(fn (array $section): array => $section['items'] ?? []);
+
+    $activeRoute = null;
+
+    foreach ($allItems as $candidate) {
+        $patterns = $candidate['active'] ?? [$candidate['route']];
+
+        if (request()->routeIs(...$patterns)) {
+            $activeRoute = $candidate['route'];
+            break;
+        }
+    }
+
+    if ($activeRoute === null && $currentRoute !== '') {
+        $bestLength = 0;
+
+        foreach ($allItems as $candidate) {
+            $candidateRoute = (string) $candidate['route'];
+            $isIndex = str_ends_with($candidateRoute, '.index');
+            $prefix = $isIndex
+                ? \Illuminate\Support\Str::beforeLast($candidateRoute, '.index')
+                : $candidateRoute;
+
+            if ($prefix === 'dashboard' || $prefix === '') {
+                continue;
+            }
+
+            if (str_starts_with($currentRoute, $prefix.'.') && strlen($prefix) > $bestLength) {
+                $bestLength = strlen($prefix);
+                $activeRoute = $candidateRoute;
+            }
+        }
+    }
+
+    $unreadNotificationsCount = auth('admin')->user()?->unreadNotifications()->count() ?? 0;
 @endphp
 
 <div
@@ -90,12 +126,17 @@
                 <ul class="space-y-1">
                     @foreach ($section['items'] as $item)
                         @php
-                            $patterns = $item['active'] ?? [$item['route']];
-                            $isActive = request()->routeIs(...$patterns);
+                            $isActive = $activeRoute === $item['route'];
                             $navigate = $item['navigate'] ?? true;
+                            $isNotifications = $item['route'] === 'dashboard.notifications.index';
                         @endphp
 
-                        <li>
+                        <li
+                            @if ($isNotifications)
+                                x-data="{ unreadCount: {{ $unreadNotificationsCount }} }"
+                                @notifications-updated.window="if ($event.detail && typeof $event.detail.count === 'number') { unreadCount = $event.detail.count; }"
+                            @endif
+                        >
                             <a
                                 href="{{ route($item['route']) }}"
                                 @if ($navigate) wire:navigate @endif
@@ -114,7 +155,22 @@
                                 x-bind:class="sidebarOpen ? '' : 'lg:mx-auto lg:h-11 lg:w-11 lg:min-h-0 lg:flex-none lg:justify-center lg:px-0'"
                             >
                                 <x-icon :name="$item['icon']" class="h-[18px] w-[18px] shrink-0 text-sidebar-accent transition-transform duration-200 group-hover:scale-105" />
-                                <span class="truncate" :class="sidebarOpen ? '' : 'lg:hidden'">{{ $item['label'] }}</span>
+                                <span class="min-w-0 flex-1 truncate" :class="sidebarOpen ? '' : 'lg:hidden'">{{ $item['label'] }}</span>
+                                @if ($isNotifications)
+                                    <span
+                                        x-show="unreadCount > 0"
+                                        x-cloak
+                                        x-text="unreadCount > 99 ? '99+' : unreadCount"
+                                        :class="sidebarOpen ? '' : 'lg:hidden'"
+                                        class="ms-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-sidebar-accent px-1.5 text-[10px] font-bold text-accent-foreground"
+                                    ></span>
+                                    <span
+                                        x-show="unreadCount > 0 && !sidebarOpen && !drawer"
+                                        x-cloak
+                                        class="hidden h-2 w-2 rounded-full bg-sidebar-accent lg:block lg:absolute lg:end-2 lg:top-2"
+                                        aria-hidden="true"
+                                    ></span>
+                                @endif
                             </a>
                         </li>
                     @endforeach

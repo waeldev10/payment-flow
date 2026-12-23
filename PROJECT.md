@@ -59,6 +59,12 @@ The storefront lets authenticated users browse active products, create orders, a
 
 Products record the user who created them through `created_by`. Creation workflows assign this value from the authenticated user on the server side; it is never trusted from client input and is not a product-ownership concept.
 
+Dashboard authentication, profile, and user-management forms use Livewire components for in-page validation and updates. Authorization is enforced with policies, and Arabic validation messages are provided from `lang/ar`. The application locale and fallback locale are Arabic.
+
+User management includes debounced name/email search, a role filter applied with the `تصفية` action, equal-width active/deleted tabs, and a confirmation modal with Arabic loading feedback for delete and restore. When editing a user, the role field remains hidden for the signed-in administrator and forged self-role changes are rejected on the server, while roles of other administrators and customers remain editable with existing last-active-admin safeguards preserved. Profile details are shown as labeled information cards with Arabic date formatting, and password fields include visibility toggles.
+
+The initial administrator is created with `php artisan db:seed` from `DefaultAdminSeeder` using `DEFAULT_ADMIN_NAME`, `DEFAULT_ADMIN_EMAIL`, and `DEFAULT_ADMIN_PASSWORD` from `.env` (see `.env.example`). The seeder is idempotent: it skips an existing active admin, and fails safely if the email belongs to a customer or a soft-deleted user. No default password is hardcoded.
+
 ### Controllers and Livewire
 
 Controllers and Livewire components coordinate workflows: receive validated input, call application services, and return responses. They do not contain substantial business logic.
@@ -166,7 +172,7 @@ Application notifications use Laravel's built-in Notification system and databas
 - All domain tables and new tables use ULID primary keys (`char(26)`); foreign keys use compatible ULID columns.
 - Sanctum `personal_access_tokens` uses ULID-compatible polymorphic `tokenable` references.
 - The `notifications` table uses a ULID primary key and `ulidMorphs('notifiable')`.
-- Soft deletes preserve historical records on products, gateways, orders, order items, payments, attempts, refunds, and webhook events. Users are not soft-deleted at this stage.
+- Soft deletes preserve historical records on users, products, gateways, orders, order items, payments, attempts, refunds, and webhook events. Soft-deleted users cannot authenticate and can be restored by administrators.
 - Important financial relationships use `restrictOnDelete()`; deleting a product sets `order_items.product_id` to `null` while preserving the historical item.
 - Financial identifiers and idempotency keys remain unique even after soft deletion.
 - Database transactions, constraints, row locks where supported, and safe state transitions protect financial workflows.

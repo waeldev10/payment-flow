@@ -15,7 +15,7 @@
         value="{{ $value }}"
         placeholder="{{ $placeholder }}"
         {{ $attributes->merge([
-            'class' => 'h-10 w-full rounded-xl border border-input bg-surface pe-3 ps-10 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20',
+            'class' => 'h-10 w-full rounded-lg border border-input bg-surface pe-3 ps-10 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20',
         ]) }}
     >
 </div>

@@ -116,7 +116,7 @@
                         <x-icon name="search" class="h-4 w-4" />
                     </span>
                     <p class="mt-3 text-sm font-semibold text-foreground">لا توجد نتائج مطابقة</p>
-                    <p class="mt-1 text-xs leading-5 text-muted-foreground">جرّب البحث باسم قسم أو صفحة أخرى.</p>
+                    <p class="mt-1 text-xs leading-5 text-muted-foreground">جرب البحث باسم قسم أو صفحة أخرى.</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3.5 py-2 text-[10px] text-muted-foreground">
@@ -315,7 +315,7 @@
                         <x-icon name="search" class="h-4 w-4" />
                     </span>
                     <p class="mt-3 text-sm font-semibold text-foreground">لا توجد نتائج مطابقة</p>
-                    <p class="mt-1 text-xs leading-5 text-muted-foreground">جرّب البحث باسم قسم أو صفحة أخرى.</p>
+                    <p class="mt-1 text-xs leading-5 text-muted-foreground">جرب البحث باسم قسم أو صفحة أخرى.</p>
                 </div>
             </div>
         </div>

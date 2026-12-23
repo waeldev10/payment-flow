@@ -9,7 +9,7 @@
 
         <x-ui.page-header title="بوابات الدفع">
 
-            <x-ui.button :flat="true" type="button" variant="primary" size="sm">
+            <x-ui.button :flat="true" type="button" variant="primary" size="md">
 
                 <x-icon name="plus" class="h-4 w-4" />
                 إضافة بوابة

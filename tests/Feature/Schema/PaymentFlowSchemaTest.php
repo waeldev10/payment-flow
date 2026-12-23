@@ -278,7 +278,7 @@ test('refunds require a payment attempt reference', function () {
     ]))->toThrow(QueryException::class);
 });
 
-test('products require a creator and protect the creator from deletion', function () {
+test('products require a creator and protect the creator from permanent deletion', function () {
     $creator = User::factory()->create();
 
     $product = Product::create([
@@ -292,7 +292,12 @@ test('products require a creator and protect the creator from deletion', functio
     expect($product->creator->is($creator))->toBeTrue()
         ->and($creator->createdProducts->contains($product))->toBeTrue();
 
-    expect(fn () => $creator->delete())->toThrow(QueryException::class);
+    $creator->delete();
+
+    expect($creator->trashed())->toBeTrue()
+        ->and($product->fresh()->creator?->is($creator))->toBeTrue();
+
+    expect(fn () => $creator->forceDelete())->toThrow(QueryException::class);
 
     expect(fn () => Product::create([
         'name' => 'Missing Creator',

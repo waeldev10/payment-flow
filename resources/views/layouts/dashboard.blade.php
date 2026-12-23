@@ -72,8 +72,9 @@
 
     </div>
 
+    <x-ui.toast />
+
     @livewireScripts
     @stack('scripts')
-    
 </body>
 </html>
