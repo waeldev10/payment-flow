@@ -3,6 +3,7 @@
 <div
     x-show="confirm.open"
     x-cloak
+    @keydown.escape.window="closeConfirm()"
     class="fixed inset-0 z-50 flex items-center justify-center p-4"
     role="dialog"
     aria-modal="true"
@@ -16,10 +17,10 @@
 >
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm dark:bg-black/80" @click="closeConfirm()" aria-hidden="true"></div>
 
-    <div class="relative w-full max-w-sm rounded-2xl border border-white/40 bg-surface/95 p-5 shadow-xl backdrop-blur-2xl dark:border-white/15 dark:bg-surface/95">
+    <div class="relative z-10 w-full max-w-sm rounded-2xl border border-white/40 bg-surface/95 p-5 shadow-xl backdrop-blur-2xl dark:border-white/15 dark:bg-surface/95 text-start">
         {{ $slot }}
 
-        <div class="mt-5 flex items-center justify-end gap-2">
+        <div class="mt-5 flex flex-wrap items-center justify-start gap-2">
             {{ $actions }}
         </div>
     </div>

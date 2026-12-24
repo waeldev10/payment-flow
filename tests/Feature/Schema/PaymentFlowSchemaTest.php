@@ -216,7 +216,8 @@ test('historical and financial records use soft deletes without cascading deleti
         ->and(Product::withTrashed()->find($records['product']->id))->not->toBeNull()
         ->and($orderItem->product_id)->toBe($records['product']->id)
         ->and($orderItem->product_name)->toBe('Demo Product')
-        ->and($orderItem->product)->toBeNull()
+        ->and($orderItem->product->is($records['product']))->toBeTrue()
+        ->and($orderItem->product->trashed())->toBeTrue()
         ->and(PaymentAttempt::find($records['attempt']->id))->toBeNull()
         ->and(PaymentAttempt::withTrashed()->find($records['attempt']->id))->not->toBeNull()
         ->and($records['webhookEvent']->fresh()->payment_attempt_id)->toBe($records['attempt']->id);

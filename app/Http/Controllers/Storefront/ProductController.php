@@ -3,8 +3,13 @@
 namespace App\Http\Controllers\Storefront;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Storefront\StoreOrderRequest;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\Orders\CreateOrderService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 
 class ProductController extends Controller
 {
@@ -21,5 +26,26 @@ class ProductController extends Controller
             ->firstOrFail();
 
         return view('products.show', compact('product'));
+    }
+
+    public function storeOrder(StoreOrderRequest $request, string $product, CreateOrderService $service): RedirectResponse
+    {
+        $customer = Auth::guard('web')->user();
+
+        abort_unless($customer instanceof User, 401);
+
+        $product = Product::query()
+            ->where('is_active', true)
+            ->where('slug', $product)
+            ->firstOrFail();
+
+        $order = $service->handle(
+            $customer,
+            $product->getKey(),
+            (int) $request->validated('quantity'),
+            $request->validated('submission_key'),
+        );
+
+        return redirect()->route('orders.show', $order);
     }
 }

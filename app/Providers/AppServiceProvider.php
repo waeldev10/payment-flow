@@ -3,10 +3,13 @@
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Notifications\Channels\DatabaseChannel;
+use App\Observers\OrderObserver;
 use App\Observers\UserObserver;
+use App\Policies\OrderPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\UserPolicy;
 use Carbon\CarbonImmutable;
@@ -44,8 +47,10 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
 
         User::observe(UserObserver::class);
+        Order::observe(OrderObserver::class);
 
         Livewire::addPersistentMiddleware([
             EnsureUserIsAdmin::class,

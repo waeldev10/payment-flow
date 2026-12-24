@@ -45,6 +45,7 @@
                         <dd class="mt-1.5 text-xs font-semibold text-foreground">{{ $product->created_at?->locale('ar')->translatedFormat('j F Y') ?? '—' }}</dd>
                     </div>
                 </dl>
+                <livewire:storefront.orders.create :product="$product" />
             </div>
         </div>
     </section>

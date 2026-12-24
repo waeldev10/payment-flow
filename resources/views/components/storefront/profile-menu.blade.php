@@ -42,6 +42,11 @@
         </div>
 
         <div class="space-y-0.5 p-1.5">
+            <a href="{{ route('orders.index') }}" wire:navigate @click="open = false" role="menuitem" class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted">
+                <x-icon name="shopping-bag" class="h-4 w-4 text-muted-foreground" />
+                <span>طلباتي</span>
+            </a>
+
             <a href="{{ route('profile.show') }}" wire:navigate @click="open = false" role="menuitem" class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted">
                 <x-icon name="user" class="h-4 w-4 text-muted-foreground" />
                 <span>الملف الشخصي</span>

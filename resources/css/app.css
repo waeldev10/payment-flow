@@ -36,6 +36,38 @@
     border-color: var(--ui-destructive);
 }
 
+.ui-date-picker-trigger {
+    border-color: var(--ui-input);
+}
+
+.ui-date-picker-trigger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--ui-primary) 55%, var(--ui-border));
+}
+
+.ui-date-picker-trigger:focus-visible {
+    border-color: var(--ui-ring);
+}
+
+.ui-date-picker-trigger[aria-expanded='true'] {
+    border-color: var(--ui-primary);
+    background-color: color-mix(in srgb, var(--ui-primary) 5%, var(--ui-surface));
+}
+
+.ui-date-picker-trigger[aria-invalid='true'] {
+    border-color: var(--ui-destructive);
+}
+
+.ui-quantity-input {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.ui-quantity-input::-webkit-outer-spin-button,
+.ui-quantity-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
 .ui-select-option {
     color: var(--ui-muted-foreground);
 }

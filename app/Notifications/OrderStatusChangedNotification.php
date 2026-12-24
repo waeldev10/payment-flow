@@ -9,6 +9,7 @@ class OrderStatusChangedNotification extends ApplicationNotification
     public function __construct(
         public string $orderNumber,
         public OrderStatus $status,
+        public ?string $orderId = null,
     ) {}
 
     /**
@@ -50,7 +51,10 @@ class OrderStatusChangedNotification extends ApplicationNotification
         ];
 
         return $this->payload(array_merge($labels[$this->status->value], [
-            'route' => 'profile.show',
+            'order_id' => $this->orderId,
+            'order_number' => $this->orderNumber,
+            'route' => $this->orderId !== null ? 'orders.show' : 'profile.show',
+            'route_parameters' => $this->orderId !== null ? ['order' => $this->orderId] : [],
         ]));
     }
 }

@@ -8,7 +8,7 @@ use Livewire\Livewire;
 
 it('renders complete neutral header borders for users and products tables', function () {
     $admin = User::factory()->admin()->create();
-    Product::factory()->create();
+    Product::factory()->for($admin, 'creator')->create();
 
     $usersHtml = Livewire::actingAs($admin, 'admin')->test(UserIndex::class)->html();
     $productsHtml = Livewire::actingAs($admin, 'admin')->test(ProductIndex::class)->html();

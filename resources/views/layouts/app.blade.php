@@ -135,6 +135,11 @@
                             <span>الملف الشخصي</span>
                         </a>
 
+                        <a href="{{ route('orders.index') }}" @click="mobileMenu = false" class="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted" wire:navigate>
+                            <x-icon name="shopping-bag" class="h-4 w-4 text-muted-foreground" />
+                            <span>طلباتي</span>
+                        </a>
+
                         <a href="{{ route('notifications.index') }}" @click="mobileMenu = false" class="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted" wire:navigate>
                             <x-icon name="bell" class="h-4 w-4 text-muted-foreground" />
                             <span>الإشعارات</span>

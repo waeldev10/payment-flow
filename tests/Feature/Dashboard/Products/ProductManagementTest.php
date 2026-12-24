@@ -82,8 +82,9 @@ it('isolates product listings and every direct management action by admin owners
 
     $this->actingAs($owner, 'admin')
         ->get(route('dashboard.products.show', $other))
-        ->assertNotFound()
-        ->get(route('dashboard.products.edit', $other))
+        ->assertNotFound();
+
+    $this->get(route('dashboard.products.edit', $other))
         ->assertNotFound();
 
     expect($owned->fresh())->not->toBeNull()
@@ -267,6 +268,7 @@ it('keeps view switching in Alpine and exposes only the two filters', function (
 
 it('aligns product identity content to the RTL start of the dashboard table cell', function () {
     $admin = User::factory()->admin()->create();
+    Product::factory()->for($admin, 'creator')->create();
 
     $html = Livewire::actingAs($admin, 'admin')->test(Index::class)->html();
 

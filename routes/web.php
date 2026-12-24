@@ -14,6 +14,7 @@ use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\WebhookController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Storefront\HomeController;
+use App\Http\Controllers\Storefront\OrderController as StorefrontOrderController;
 use App\Http\Controllers\Storefront\PageController as StorefrontPageController;
 use App\Http\Controllers\Storefront\ProductController as StorefrontProductController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/products', [StorefrontProductController::class, 'index'])->name('products.index');
 Route::get('/products/{product}', [StorefrontProductController::class, 'show'])->name('products.show');
+Route::post('/products/{product}/orders', [StorefrontProductController::class, 'storeOrder'])->middleware('auth:web')->name('products.orders.store');
+Route::get('/orders', [StorefrontOrderController::class, 'index'])->middleware('auth:web')->name('orders.index');
+Route::get('/orders/{order}', [StorefrontOrderController::class, 'show'])->middleware('auth:web')->name('orders.show');
 
 Route::controller(StorefrontPageController::class)->group(function () {
     Route::get('/login', 'login')->middleware('guest:web')->name('login');
@@ -64,6 +68,7 @@ Route::prefix('dashboard')->name('dashboard.')->middleware(['admin'])->group(fun
     });
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::get('/refunds', [RefundController::class, 'index'])->name('refunds.index');
     Route::get('/gateways/', [GatewayController::class, 'index'])->name('gateways.index');

@@ -12,26 +12,47 @@
 <div
     class="space-y-4"
     x-data="{
-        action: null,
-        id: null,
-        processing: false,
-        open(action, id = null) { this.action = action; this.id = id },
-        close() { if (!this.processing) { this.action = null; this.id = null } },
-        async confirm() {
-            if (this.processing) return;
-            this.processing = true;
+        confirm: { open: false, action: null, id: null, processing: false },
+        openConfirm(action, id = null) { this.confirm = { open: true, action, id, processing: false }; },
+        closeConfirm() {
+            if (this.confirm.processing) {
+                return;
+            }
+
+            this.confirm = { open: false, action: null, id: null, processing: false };
+        },
+        async confirmAction() {
+            if (!this.confirm.action || this.confirm.processing) {
+                return;
+            }
+
+            const action = this.confirm.action;
+            const id = this.confirm.id;
+
+            this.confirm.processing = true;
+
             try {
-                if (this.action === 'delete') await $wire.deleteNotification(this.id);
-                if (this.action === 'force') await $wire.forceDeleteNotification(this.id);
-                if (this.action === 'trash') await $wire.clearTrash();
-                if (this.action === 'all') await $wire.deleteAll();
-                if (this.action === 'restore') await $wire.restoreNotification(this.id);
-                this.action = null;
-                this.id = null;
-            } finally { this.processing = false }
+                if (action === 'delete') {
+                    await $wire.deleteNotification(id);
+                } else if (action === 'force') {
+                    await $wire.forceDeleteNotification(id);
+                } else if (action === 'trash') {
+                    await $wire.clearTrash();
+                } else if (action === 'all') {
+                    await $wire.deleteAll();
+                } else if (action === 'restore') {
+                    await $wire.restoreNotification(id);
+                }
+
+                this.confirm.action = null;
+                this.confirm.id = null;
+            } finally {
+                this.confirm.processing = false;
+                this.closeConfirm();
+            }
         }
     }"
-    @keydown.escape.window="close()"
+    @keydown.escape.window="closeConfirm()"
 >
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
@@ -73,7 +94,7 @@
                 {{ $label }}
             </button>
         @endforeach
-        <button type="button" @click="open('{{ $filter === 'trash' ? 'trash' : 'all' }}')"
+        <button type="button" @click="openConfirm('{{ $filter === 'trash' ? 'trash' : 'all' }}')"
             class="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-muted-foreground">
             {{ $filter === 'trash' ? 'تفريغ المحذوفات' : 'حذف الكل' }}
         </button>
@@ -121,11 +142,11 @@
 
                 <div class="flex shrink-0 items-center gap-2 sm:self-center">
                     @if ($filter === 'trash')
-                        <button type="button" @click="open('restore', '{{ $notification->id }}')"
+                        <button type="button" @click="openConfirm('restore', '{{ $notification->id }}')"
                             class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">استعادة</button>
-                        <button type="button" @click="open('force', '{{ $notification->id }}')" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-destructive">حذف نهائي</button>
+                        <button type="button" @click="openConfirm('force', '{{ $notification->id }}')" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-destructive">حذف نهائي</button>
                     @else
-                        <button type="button" @click="open('delete', '{{ $notification->id }}')" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-muted-foreground">حذف</button>
+                        <button type="button" @click="openConfirm('delete', '{{ $notification->id }}')" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-muted-foreground">حذف</button>
                     @endif
                     @if ($filter !== 'trash' && $hasDestination)
                         <x-ui.button
@@ -186,26 +207,21 @@
         @endif
     </div>
 
-    <div x-show="action" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4"
-        role="dialog" aria-modal="true" aria-labelledby="notification-confirm-title"
-        x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
-        <div class="absolute inset-0 bg-foreground/40" @click="close()" aria-hidden="true"></div>
-        <div class="relative w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-xl">
-            <h3 id="notification-confirm-title" class="text-base font-bold text-foreground"
-                x-text="action === 'restore' ? 'تأكيد استعادة الإشعار' : action === 'force' || action === 'trash' ? 'تأكيد الحذف النهائي' : 'تأكيد الحذف'"></h3>
-            <p class="mt-2 text-xs leading-5 text-muted-foreground" x-text="action === 'restore' ? 'سيعاد الإشعار إلى القائمة.' : action === 'force' ? 'سيحذف هذا الإشعار نهائيا ولا يمكن استعادته.' : action === 'trash' ? 'ستحذف جميع إشعارات سلة المحذوفات نهائيا ولا يمكن استعادتها.' : action === 'all' ? 'ستنقل جميع إشعاراتك إلى سلة المحذوفات.' : 'سينقل هذا الإشعار إلى سلة المحذوفات.'"></p>
-            <div class="mt-5 flex items-center justify-end gap-2">
-                <x-ui.button :flat="true" type="button" variant="secondary" size="md" @click="close()" x-bind:disabled="processing">إلغاء</x-ui.button>
-                <x-ui.button :flat="true" type="button" variant="danger" size="md" x-show="action !== 'restore'" @click="confirm()" x-bind:disabled="processing">
-                    <span x-show="!processing" class="inline-flex items-center gap-2"><x-icon name="trash" class="h-4 w-4" /> تأكيد الحذف</span>
-                    <span x-show="processing" class="inline-flex items-center gap-2"><x-ui.spinner class="h-4 w-4" /> جار الحذف...</span>
-                </x-ui.button>
-                <x-ui.button :flat="true" type="button" size="md" x-show="action === 'restore'" @click="confirm()" x-bind:disabled="processing">
-                    <span x-show="!processing" class="inline-flex items-center gap-2"><x-icon name="rotate-ccw" class="h-4 w-4" /> تأكيد الاستعادة</span>
-                    <span x-show="processing" class="inline-flex items-center gap-2"><x-ui.spinner class="h-4 w-4" /> جار الاستعادة...</span>
-                </x-ui.button>
-            </div>
-        </div>
-    </div>
+    <x-dashboard.confirmation-dialog :title-id="'notification-confirm-title'">
+        <h3 id="notification-confirm-title" class="text-base font-bold text-foreground"
+            x-text="confirm.action === 'restore' ? 'تأكيد استعادة الإشعار' : confirm.action === 'force' || confirm.action === 'trash' ? 'تأكيد الحذف النهائي' : 'تأكيد الحذف'"></h3>
+        <p class="mt-2 text-xs leading-5 text-muted-foreground" x-text="confirm.action === 'restore' ? 'سيعاد الإشعار إلى القائمة.' : confirm.action === 'force' ? 'سيحذف هذا الإشعار نهائيا ولا يمكن استعادته.' : confirm.action === 'trash' ? 'ستحذف جميع إشعارات سلة المحذوفات نهائيا ولا يمكن استعادتها.' : confirm.action === 'all' ? 'ستنقل جميع إشعاراتك إلى سلة المحذوفات.' : 'سينقل هذا الإشعار إلى سلة المحذوفات.'"></p>
+
+        <x-slot:actions>
+            <x-ui.button :flat="true" type="button" variant="secondary" size="md" @click="closeConfirm()" x-bind:disabled="confirm.processing">إلغاء</x-ui.button>
+            <x-ui.button :flat="true" type="button" variant="danger" size="md" x-show="confirm.action !== 'restore'" @click="confirmAction()" x-bind:disabled="confirm.processing">
+                <span x-show="!confirm.processing" class="inline-flex items-center gap-2"><x-icon name="trash" class="h-4 w-4" /> تأكيد الحذف</span>
+                <span x-show="confirm.processing" class="inline-flex items-center gap-2"><x-ui.spinner class="h-4 w-4" /> جار الحذف...</span>
+            </x-ui.button>
+            <x-ui.button :flat="true" type="button" size="md" x-show="confirm.action === 'restore'" @click="confirmAction()" x-bind:disabled="confirm.processing">
+                <span x-show="!confirm.processing" class="inline-flex items-center gap-2"><x-icon name="rotate-ccw" class="h-4 w-4" /> تأكيد الاستعادة</span>
+                <span x-show="confirm.processing" class="inline-flex items-center gap-2"><x-ui.spinner class="h-4 w-4" /> جار الاستعادة...</span>
+            </x-ui.button>
+        </x-slot:actions>
+    </x-dashboard.confirmation-dialog>
 </div>

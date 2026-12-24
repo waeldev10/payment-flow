@@ -6,16 +6,8 @@
 
     <div class="space-y-6">
 
-        <x-ui.page-header title="الطلبات">
-
-            <x-ui.button :flat="true" type="button" variant="secondary" size="md">
-                <x-icon name="download" class="h-4 w-4" />
-                تصدير العرض
-            </x-ui.button>
-
-        </x-ui.page-header>
-
-       
+        <x-ui.page-header title="الطلبات" />
+        <livewire:dashboard.orders.index />
     </div>
 
 @endsection

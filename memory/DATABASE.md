@@ -135,7 +135,7 @@ Purpose: a user's purchase request and payment/refund state.
 - Indexes: (`user_id`, `status`) and (`user_id`, `created_at`).
 - Model: `App\Models\Order`, enum cast for `status`, integer casts for amounts, datetime cast for `paid_at`, uses `HasUlids` and `SoftDeletes`.
 - Relationships: `user()` belongs to `User` (includes soft-deleted users); `items()` has many `OrderItem`; `payments()` has many `Payment`.
-- Order deletion is restricted at the database level.
+- Order deletion is restricted at the database level. Application-level order deletion is a soft delete via `App\Services\Orders\DeleteOrderService` only for `cancelled` orders; `payments`, `payment_attempts`, `refunds`, and `webhook_events` remain intact (FKs are `restrictOnDelete`). `App\Services\Orders\ForceDeleteOrderService` may permanently delete only already soft-deleted `cancelled` orders that have no payments (including soft-deleted); it hard-deletes the order's associated `order_items` (including soft-deleted items) in the same transaction before force-deleting the order, and never deletes financial records/history; there is no restore service. Cancellation via `App\Services\Orders\CancelOrderService` only applies to unpaid `pending` orders without unresolved/successful payment attempts or successful/refunded payments; there is no reconciliation service in the repository, so uncertain attempts block cancellation until resolved by future work.
 
 ### 3.5 `order_items`
 
@@ -154,10 +154,10 @@ Purpose: historical line items with purchase-time snapshots.
 | `created_at`, `updated_at` | timestamps | |
 
 - Model: `App\Models\OrderItem`, integer casts, uses `HasUlids` and `SoftDeletes`.
-- Relationships: `order()` belongs to `Order`; `product()` belongs to `Product`.
+- Relationships: `order()` belongs to `Order`; `product()` belongs to `Product` and uses `withTrashed()` so historical order thumbnails survive product soft deletion.
 - No currency column: items inherit order currency.
 - Item totals must be calculated server-side using safe integer arithmetic.
-- Soft-deleting a product preserves `order_items.product_id` and snapshot data; a hard product delete nulls `product_id`. Order deletion is restricted.
+- Soft-deleting a product preserves `order_items.product_id` and snapshot data; a hard product delete nulls `product_id`. Order deletion is restricted; permanent deletion of an eligible cancelled order hard-deletes its active and trashed item snapshots first.
 
 ### 3.6 `payments`
 

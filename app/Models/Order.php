@@ -3,13 +3,18 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property OrderStatus $status
+ */
 #[Fillable([
     'user_id',
     'order_number',
@@ -23,7 +28,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 ])]
 class Order extends Model
 {
-    use HasUlids, SoftDeletes;
+    /** @use HasFactory<OrderFactory> */
+    use HasFactory, HasUlids, SoftDeletes;
 
     protected function casts(): array
     {

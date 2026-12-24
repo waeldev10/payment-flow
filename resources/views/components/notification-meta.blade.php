@@ -18,7 +18,9 @@
         {{ $unread ? 'غير مقروء' : 'مقروء' }}
     </span>
     <span>{{ $operation }}</span>
-    @if (! empty($data['user_name']))
+    @if (! empty($data['order_number']))
+        <span dir="ltr">{{ $data['order_number'] }}</span>
+    @elseif (! empty($data['user_name']))
         <span>{{ $data['user_name'] }}</span>
     @endif
     <span>{{ $notification->created_at?->locale('ar')->translatedFormat('j F Y - h:i A') }}</span>

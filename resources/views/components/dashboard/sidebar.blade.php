@@ -182,12 +182,6 @@
     <div
         x-show="tipVisible && !sidebarOpen && !drawer"
         x-cloak
-        x-transition:enter="transition ease-out duration-150"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="transition ease-in duration-100"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
         class="dropdown-surface collapse-tip pointer-events-none fixed z-[60] -translate-y-1/2 rounded-lg bg-surface px-2.5 py-1.5 text-xs font-semibold text-foreground"
         :style="`inset-inline-start: 5.5rem; top: ${tipTop}px;`"
         x-text="tipLabel"

@@ -13,8 +13,10 @@ final class NotificationDestination
     private const ALLOWED = [
         'profile.show',
         'notifications.index',
+        'orders.show',
         'dashboard.users.index',
         'dashboard.orders.index',
+        'dashboard.orders.show',
         'dashboard.payments.index',
         'dashboard.refunds.index',
         'dashboard.notifications.index',

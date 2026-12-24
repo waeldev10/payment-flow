@@ -379,7 +379,7 @@ it('synchronizes the dashboard guard on persistent Livewire dashboard requests',
     $this->assertAuthenticatedAs($adminB, 'web');
 });
 
-it('redirects unauthenticated persistent Livewire dashboard requests to the admin login', function () {
+it('rejects unauthenticated persistent Livewire dashboard requests', function () {
     $admin = User::factory()->admin()->create();
 
     Auth::guard('admin')->login($admin);
@@ -405,7 +405,7 @@ it('redirects unauthenticated persistent Livewire dashboard requests to the admi
                 ],
             ],
         ])
-        ->assertRedirect(route('admin.login'));
+        ->assertUnauthorized();
 
     $this->assertGuest('admin');
 });
