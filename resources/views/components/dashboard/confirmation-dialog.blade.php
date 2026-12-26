@@ -20,7 +20,7 @@
     <div class="relative z-10 w-full max-w-sm rounded-2xl border border-white/40 bg-surface/95 p-5 shadow-xl backdrop-blur-2xl dark:border-white/15 dark:bg-surface/95 text-start">
         {{ $slot }}
 
-        <div class="mt-5 flex flex-wrap items-center justify-start gap-2">
+        <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
             {{ $actions }}
         </div>
     </div>

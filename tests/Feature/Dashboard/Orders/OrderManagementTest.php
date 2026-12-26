@@ -7,8 +7,10 @@ use App\Livewire\Dashboard\Orders\Index;
 use App\Livewire\Orders\Actions;
 use App\Models\Order;
 use App\Models\User;
+use App\Notifications\OrderActivityNotification;
 use App\Services\Orders\ForceDeleteOrderService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\Support\OrderTestHelpers;
 
@@ -220,6 +222,25 @@ it('lets an admin delete cancelled orders while preserving financial records', f
     $this->assertDatabaseHas('webhook_events', ['id' => $webhookEvent->id]);
 });
 
+it('does not offer or allow admin deletion of cancelled orders with unsafe payment state', function () {
+    $admin = User::factory()->admin()->create();
+    $order = Order::factory()->for(User::factory()->create())->create([
+        'order_number' => 'ORD-ADMIN-UNSAFE-DELETE',
+        'status' => OrderStatus::Cancelled,
+    ]);
+    OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Succeeded, PaymentAttemptStatus::Succeeded);
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(Index::class)
+        ->assertSee('aria-label="لا يمكن حذف الطلب '.$order->order_number, false)
+        ->assertDontSee('aria-label="حذف الطلب '.$order->order_number.'"', false)
+        ->call('deleteOrder', $order->id)
+        ->assertHasErrors('order')
+        ->assertDispatched('toast');
+
+    expect($order->fresh()->trashed())->toBeFalse();
+});
+
 it('blocks admin deletion of non-cancelled orders', function () {
     $admin = User::factory()->admin()->create();
     $pending = Order::factory()->for(User::factory()->create())->create();
@@ -340,6 +361,33 @@ it('permanently deletes a cancelled order with its active and trashed item snaps
     $this->assertDatabaseMissing('orders', ['id' => $order->id]);
     $this->assertDatabaseMissing('order_items', ['id' => $activeItem->id]);
     $this->assertDatabaseMissing('order_items', ['id' => $deletedItem->id]);
+});
+
+it('restores a deleted cancelled order from the dashboard deleted tab and notifies admins', function () {
+    Notification::fake();
+    $admin = User::factory()->admin()->create();
+    $order = Order::factory()->for(User::factory()->create())->create([
+        'order_number' => 'ORD-RESTORE-UI',
+        'status' => OrderStatus::Cancelled,
+    ]);
+    $order->delete();
+
+    Livewire::withQueryParams(['tab' => 'deleted'])
+        ->actingAs($admin, 'admin')
+        ->test(Index::class)
+        ->assertSee('ORD-RESTORE-UI')
+        ->assertSee('aria-label="استعادة الطلب ORD-RESTORE-UI"', false)
+        ->call('restoreOrder', $order->id)
+        ->assertHasNoErrors()
+        ->assertDispatched('toast')
+        ->assertDontSee('ORD-RESTORE-UI');
+
+    expect($order->fresh()->trashed())->toBeFalse();
+
+    Notification::assertSentTo($admin, OrderActivityNotification::class, function ($notification) use ($order): bool {
+        return $notification->operation === 'restored'
+            && $notification->orderId === $order->id;
+    });
 });
 
 it('blocks permanent deletion when deleted orders have payments including soft-deleted payments', function () {

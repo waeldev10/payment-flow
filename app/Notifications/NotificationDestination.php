@@ -18,6 +18,9 @@ final class NotificationDestination
         'dashboard.orders.index',
         'dashboard.orders.show',
         'dashboard.payments.index',
+        'dashboard.payments.show',
+        'dashboard.gateways.webhooks',
+        'dashboard.gateways.webhooks.show',
         'dashboard.refunds.index',
         'dashboard.notifications.index',
     ];

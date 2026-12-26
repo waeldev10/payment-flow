@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->preventRequestForgery(except: ['webhooks/stripe']);
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'guest' => RedirectIfAuthenticated::class,

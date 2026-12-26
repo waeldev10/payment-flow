@@ -1,5 +1,7 @@
 <?php
 
+use App\Gateways\Stripe\StripeGateway;
+
 return [
 
     /*
@@ -20,6 +22,23 @@ return [
         'USD',
         'SAR',
         'YER',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Gateway Adapters
+    |--------------------------------------------------------------------------
+    |
+    | Only providers with an implemented adapter can be configured, resolved,
+    | activated, or used for new payment attempts. Adding another gateway
+    | requires a new adapter class and an entry in this map.
+    |
+    */
+
+    'default_gateway' => 'stripe',
+
+    'gateway_adapters' => [
+        'stripe' => StripeGateway::class,
     ],
 
 ];

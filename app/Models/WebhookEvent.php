@@ -38,6 +38,30 @@ class WebhookEvent extends Model
     }
 
     /**
+     * @return array<string, string>
+     */
+    public static function eventTypeLabels(): array
+    {
+        return [
+            'checkout.session.completed' => 'اكتملت جلسة الدفع',
+            'checkout.session.async_payment_succeeded' => 'نجح الدفع بعد المعالجة',
+            'checkout.session.async_payment_failed' => 'فشل الدفع بعد المعالجة',
+            'checkout.session.expired' => 'انتهت صلاحية جلسة الدفع',
+            'payment_intent.succeeded' => 'إشعار معلوماتي: نجحت نية الدفع (لا يغيّر حالة الطلب)',
+            'payment_intent.payment_failed' => 'إشعار معلوماتي: فشلت نية الدفع (لا يغيّر حالة الطلب)',
+        ];
+    }
+
+    public static function eventTypeLabel(?string $eventType): string
+    {
+        if (! is_string($eventType) || trim($eventType) === '') {
+            return 'نوع حدث آخر';
+        }
+
+        return self::eventTypeLabels()[$eventType] ?? 'نوع حدث آخر';
+    }
+
+    /**
      * Get the gateway that delivered the event.
      *
      * @return BelongsTo<PaymentGateway, $this>

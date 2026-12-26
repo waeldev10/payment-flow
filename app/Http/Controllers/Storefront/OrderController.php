@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Storefront;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Http\Requests\Payments\InitiateStorefrontPaymentRequest;
+use App\Services\Orders\HandlePaymentReturnService;
 use App\Services\Orders\ShowOrderService;
+use App\Services\Payments\StartStorefrontPaymentService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\RedirectResponse;
 
 class OrderController extends Controller
 {
@@ -15,17 +17,30 @@ class OrderController extends Controller
         return view('orders.index');
     }
 
-    public function show(string $order, ShowOrderService $showOrderService): View
+    public function show(InitiateStorefrontPaymentRequest $request, string $order, ShowOrderService $showOrderService): View
     {
-        return view('orders.show', $showOrderService->forCustomer($order, $this->customer()));
+        return view('orders.show', $showOrderService->forCustomer($order, $request->customer()));
     }
 
-    private function customer(): User
+    public function pay(InitiateStorefrontPaymentRequest $request, string $order, StartStorefrontPaymentService $service): RedirectResponse
     {
-        $user = Auth::guard('web')->user();
+        return $service->handle($order, $request->customer());
+    }
 
-        abort_unless($user instanceof User, 401);
+    public function paymentReturn(InitiateStorefrontPaymentRequest $request, string $order, HandlePaymentReturnService $service): RedirectResponse
+    {
+        $data = $service->handle($order, $request->customer(), (string) $request->query('result', 'returned'));
 
-        return $user;
+        $flash = ['payment_outcome' => $data['outcome']];
+
+        if ($data['outcome'] === 'cancelled') {
+            $flash['payment_cancelled'] = true;
+        }
+
+        if ($data['outcome'] === 'processing') {
+            $flash['payment_pending'] = true;
+        }
+
+        return redirect()->route('orders.show', $order)->with($flash);
     }
 }

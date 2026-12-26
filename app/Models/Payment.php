@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
@@ -53,6 +54,16 @@ class Payment extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(PaymentAttempt::class);
+    }
+
+    /**
+     * Get the latest attempt made to process the payment, including soft-deleted attempts.
+     *
+     * @return HasOne<PaymentAttempt, $this>
+     */
+    public function latestAttempt(): HasOne
+    {
+        return $this->hasOne(PaymentAttempt::class)->withTrashed()->ofMany('attempt_number', 'max');
     }
 
     /**

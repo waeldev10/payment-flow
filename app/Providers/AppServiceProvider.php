@@ -2,16 +2,26 @@
 
 namespace App\Providers;
 
+use App\Contracts\Notifications\NotificationDelivery;
+use App\Contracts\Payments\PaymentGateway;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentGateway as PaymentGatewayRecord;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\WebhookEvent;
 use App\Notifications\Channels\DatabaseChannel;
 use App\Observers\OrderObserver;
 use App\Observers\UserObserver;
 use App\Policies\OrderPolicy;
+use App\Policies\PaymentGatewayPolicy;
+use App\Policies\PaymentPolicy;
 use App\Policies\ProductPolicy;
 use App\Policies\UserPolicy;
+use App\Policies\WebhookEventPolicy;
+use App\Services\Notifications\LaravelNotificationDelivery;
+use App\Services\Payments\PaymentGatewayRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -33,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(BaseDatabaseChannel::class, DatabaseChannel::class);
+        $this->app->singleton(PaymentGatewayRegistry::class);
+        $this->app->bind(PaymentGateway::class, fn ($app): PaymentGateway => $app->make(PaymentGatewayRegistry::class)->default());
+        $this->app->bind(NotificationDelivery::class, LaravelNotificationDelivery::class);
     }
 
     /**
@@ -48,6 +61,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(Payment::class, PaymentPolicy::class);
+        Gate::policy(PaymentGatewayRecord::class, PaymentGatewayPolicy::class);
+        Gate::policy(WebhookEvent::class, WebhookEventPolicy::class);
 
         User::observe(UserObserver::class);
         Order::observe(OrderObserver::class);
@@ -120,6 +136,10 @@ class AppServiceProvider extends ServiceProvider
                 (int) config('auth.customer_login_throttle.ip_attempts', 20),
                 $decayMinutes,
             )->by((string) $request->ip());
+        });
+
+        RateLimiter::for('payment-initiation', function (Request $request): Limit {
+            return Limit::perMinute(5)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip()));
         });
     }
 }

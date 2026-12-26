@@ -29,6 +29,12 @@ class OrderPolicy
             && $order->status === OrderStatus::Cancelled;
     }
 
+    public function restore(User $user, Order $order): bool
+    {
+        return $user->role->isAdmin()
+            && $order->trashed();
+    }
+
     public function forceDelete(User $user, Order $order): bool
     {
         return $user->role->isAdmin()

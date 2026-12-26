@@ -3,8 +3,10 @@
 use App\Enums\OrderStatus;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Livewire\Orders\Actions;
 use App\Models\Order;
+use App\Models\Refund;
 use App\Models\User;
 use Livewire\Livewire;
 use Tests\Support\OrderTestHelpers;
@@ -179,6 +181,61 @@ it('lets a customer delete a cancelled order while keeping financial records int
     $this->assertDatabaseHas('payment_attempts', ['id' => $attempt->id]);
     $this->assertDatabaseHas('refunds', ['id' => $refund->id]);
     $this->assertDatabaseHas('webhook_events', ['id' => $webhookEvent->id]);
+});
+
+it('blocks deleting cancelled orders with unsafe payment states', function (PaymentStatus $paymentStatus, PaymentAttemptStatus $attemptStatus) {
+    $customer = User::factory()->create();
+    $order = Order::factory()->for($customer)->create(['status' => OrderStatus::Cancelled]);
+    OrderTestHelpers::attachPaymentAttempt($order, $paymentStatus, $attemptStatus);
+
+    Livewire::actingAs($customer, 'web')
+        ->test(Actions::class, ['orderId' => $order->id, 'context' => 'storefront'])
+        ->call('delete')
+        ->assertHasErrors('order')
+        ->assertDispatched('toast');
+
+    expect($order->fresh()->trashed())->toBeFalse();
+})->with([
+    'pending attempt' => [PaymentStatus::Pending, PaymentAttemptStatus::Pending],
+    'processing payment' => [PaymentStatus::Processing, PaymentAttemptStatus::Processing],
+    'processing attempt' => [PaymentStatus::Failed, PaymentAttemptStatus::Processing],
+    'succeeded payment' => [PaymentStatus::Succeeded, PaymentAttemptStatus::Failed],
+    'partially refunded payment' => [PaymentStatus::PartiallyRefunded, PaymentAttemptStatus::Failed],
+    'refunded payment' => [PaymentStatus::Refunded, PaymentAttemptStatus::Failed],
+]);
+
+it('blocks deleting cancelled orders when an unsafe attempt or refund was soft deleted', function () {
+    $customer = User::factory()->create();
+    $order = Order::factory()->for($customer)->create(['status' => OrderStatus::Cancelled]);
+    $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Failed, PaymentAttemptStatus::Processing);
+    $records['attempt']->delete();
+
+    Livewire::actingAs($customer, 'web')
+        ->test(Actions::class, ['orderId' => $order->id, 'context' => 'storefront'])
+        ->call('delete')
+        ->assertHasErrors('order');
+
+    $refundOrder = Order::factory()->for($customer)->create(['status' => OrderStatus::Cancelled]);
+    $refundRecords = OrderTestHelpers::attachPaymentAttempt($refundOrder, PaymentStatus::Failed, PaymentAttemptStatus::Failed);
+    $refund = Refund::create([
+        'payment_id' => $refundRecords['payment']->getKey(),
+        'payment_attempt_id' => $refundRecords['attempt']->getKey(),
+        'gateway_refund_id' => 'gw-refund-pending',
+        'amount' => $refundOrder->total_amount,
+        'currency' => $refundOrder->currency,
+        'status' => RefundStatus::Pending,
+        'reason' => 'Pending refund',
+        'idempotency_key' => 'refund-pending-idem',
+    ]);
+    $refund->delete();
+
+    Livewire::actingAs($customer, 'web')
+        ->test(Actions::class, ['orderId' => $refundOrder->id, 'context' => 'storefront'])
+        ->call('delete')
+        ->assertHasErrors('order');
+
+    expect($order->fresh()->trashed())->toBeFalse()
+        ->and($refundOrder->fresh()->trashed())->toBeFalse();
 });
 
 it('blocks deleting orders that are not cancelled', function () {

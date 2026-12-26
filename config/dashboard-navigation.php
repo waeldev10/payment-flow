@@ -126,6 +126,13 @@ return [
                 'active' => ['dashboard.settings'],
                 'navigate' => true,
             ],
+            [
+                'label' => 'سلة المحذوفات',
+                'route' => 'dashboard.trash.index',
+                'icon' => 'trash',
+                'active' => ['dashboard.trash.*'],
+                'navigate' => true,
+            ],
         ],
     ],
 

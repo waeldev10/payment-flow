@@ -109,7 +109,7 @@ Purpose: configured and enabled provider integrations. Records represent configu
 - Model: `App\Models\PaymentGateway`, casts `is_active` boolean, JSON columns to arrays, uses `HasUlids` and `SoftDeletes`.
 - Relationships: `attempts()` has many `PaymentAttempt` via `gateway_id`; `webhookEvents()` has many `WebhookEvent` via `gateway_id`.
 - No gateway-name enum and no hardcoded gateway count in database logic.
-- Only gateways with an implemented adapter may be configured; `settings` must be validated against that adapter's supported settings.
+- Only gateways with an implemented adapter may be configured; `settings` must be validated against that adapter's supported settings. Adapter registration lives in `config/payment.php` (`payment.gateway_adapters`, `payment.default_gateway`); this is configuration only and requires no schema change.
 - Secrets stay in `.env`/config and never in `settings`.
 - Disabling (`is_active = false`) blocks new payment attempts but must not block processing existing payments or incoming webhooks.
 
@@ -135,7 +135,8 @@ Purpose: a user's purchase request and payment/refund state.
 - Indexes: (`user_id`, `status`) and (`user_id`, `created_at`).
 - Model: `App\Models\Order`, enum cast for `status`, integer casts for amounts, datetime cast for `paid_at`, uses `HasUlids` and `SoftDeletes`.
 - Relationships: `user()` belongs to `User` (includes soft-deleted users); `items()` has many `OrderItem`; `payments()` has many `Payment`.
-- Order deletion is restricted at the database level. Application-level order deletion is a soft delete via `App\Services\Orders\DeleteOrderService` only for `cancelled` orders; `payments`, `payment_attempts`, `refunds`, and `webhook_events` remain intact (FKs are `restrictOnDelete`). `App\Services\Orders\ForceDeleteOrderService` may permanently delete only already soft-deleted `cancelled` orders that have no payments (including soft-deleted); it hard-deletes the order's associated `order_items` (including soft-deleted items) in the same transaction before force-deleting the order, and never deletes financial records/history; there is no restore service. Cancellation via `App\Services\Orders\CancelOrderService` only applies to unpaid `pending` orders without unresolved/successful payment attempts or successful/refunded payments; there is no reconciliation service in the repository, so uncertain attempts block cancellation until resolved by future work.
+- Order deletion is restricted at the database level. Application-level order deletion is a soft delete via `App\Services\Orders\DeleteOrderService` only for `cancelled` orders; `payments`, `payment_attempts`, `refunds`, and `webhook_events` remain intact (FKs are `restrictOnDelete`). `App\Services\Orders\RestoreOrderService` restores a soft-deleted order (administrators only via `OrderPolicy::restore`); restored orders keep their cancelled status and history. `App\Services\Orders\ForceDeleteOrderService` may permanently delete only already soft-deleted `cancelled` orders that have no payments (including soft-deleted); it hard-deletes the order's associated `order_items` (including soft-deleted items) in the same transaction before force-deleting the order, and never deletes financial records/history. Cancellation via `App\Services\Orders\CancelOrderService` only applies to unpaid `pending` orders without unresolved/successful payment attempts or successful/refunded payments; there is no reconciliation service in the repository, so uncertain attempts block cancellation until resolved by future work.
+- Payment gateway retention: gateway soft deletion via `App\Services\Dashboard\Payments\DeletePaymentGatewayService` is allowed only when there are no `payment_attempts` or `webhook_events` (including soft-deleted rows), and sets `is_active` false. `RestorePaymentGatewayService` restores a trashed gateway inactive. `ForceDeletePaymentGatewayService` permanently deletes only a trashed gateway with no attempts or webhook events (including trashed); database FKs remain restrictive and block otherwise. The centralized Trash page lists trashed users, owned products, orders, and gateways; payment, attempt, refund, and webhook records are intentionally excluded from destructive trash actions.
 
 ### 3.5 `order_items`
 
@@ -206,7 +207,7 @@ Purpose: an actual interaction with a payment provider gateway.
 
 - Unique: (`payment_id`, `attempt_number`), (`gateway_id`, `gateway_reference`), (`idempotency_key`).
 - Index: (`payment_id`, `status`).
-- Model: `App\Models\PaymentAttempt`, enum cast for `status`, integer cast for `attempt_number`, array casts for `request_data`/`response_data`, datetime casts, hidden `request_data`/`response_data`, uses `HasUlids` and `SoftDeletes`.
+- Model: `App\Models\PaymentAttempt`, enum cast for `status`, integer cast for `attempt_number`, array casts for `request_data`/`response_data`, datetime casts for `initiated_at`/`completed_at`, hidden `request_data`/`response_data`, uses `HasUlids` and `SoftDeletes`.
 - Relationships: `payment()` belongs to `Payment`; `gateway()` belongs to `PaymentGateway`; `webhookEvents()` has many `WebhookEvent`; `refunds()` has many `Refund`.
 
 ### 3.8 `refunds`
@@ -308,6 +309,10 @@ Purpose: ordinary Laravel database notifications for user-facing application mes
 8. Verified success sets attempt/payment success, `paid_at`, and order `paid` atomically.
 9. Payment statuses also support `cancelled`, `expired`, `partially_refunded`, and `refunded` as the lifecycle progresses.
 10. Attempt request/response data is sanitized; secrets and sensitive payment/card data are never stored.
+11. Verified transitions are centralized in `App\Services\Payments\PaymentLifecycleService`. Success applies only to a non-terminal attempt on a pending payment/order; failure and expiry apply only to pending/processing attempts and never overwrite a succeeded/refunded payment or paid order.
+12. Checkout return and cancel URLs never mutate financial records; return outcomes are derived from persisted state. A cancelled return leaves the active attempt reusable; retrying after failed/expired creates a new sequential attempt under the same Payment.
+13. An unpaid `checkout.session.completed` webhook keeps attempt/payment `processing` and leaves attempt `completed_at` and order `paid_at` null. Out-of-order or late provider events cannot downgrade terminal states.
+14. Disabled gateways still process verified webhooks for existing attempts; they only block new attempts.
 
 ## 6. Refund Lifecycle and Rules
 
@@ -329,6 +334,7 @@ Purpose: ordinary Laravel database notifications for user-facing application mes
 5. Queued jobs may retry processing safely and idempotently.
 6. Out-of-order or duplicate events must not revert a successful payment or refund to an older state.
 7. Disabling a gateway does not prevent receiving/processing its existing webhooks.
+8. A verified webhook that marks an attempt/payment failed or expired dispatches the corresponding customer notification after the state transaction completes; the same event redelivery does not repeat state changes or notifications.
 
 ## 8. Webhook Events vs Notifications
 
@@ -342,7 +348,7 @@ Purpose: ordinary Laravel database notifications for user-facing application mes
 | Processing | Status, attempts, retries, payload | Laravel `read_at`, `data` |
 | Soft deletes | Yes | Yes |
 
-Every webhook does not automatically create a user notification. Notifications are generated intentionally for meaningful events such as payment success or refund completion.
+Every webhook does not automatically create a user notification. Notifications are generated intentionally for meaningful events such as payment success, failure, or expiry. Payment notifications use `PaymentSucceededNotification`, `PaymentFailedNotification`, and `PaymentExpiredNotification`, are dispatched only after verified state commits, are deduplicated per payment/type, and record safe payment/order references. Notification delivery failures are logged without reverting payment state. Admin payment details show only persisted notification records and do not claim queued email delivery has completed.
 
 ## 9. Currency and Money Rules
 

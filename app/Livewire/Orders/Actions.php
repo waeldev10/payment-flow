@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Orders;
 
-use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Orders\CancelOrderService;
@@ -99,7 +98,7 @@ class Actions extends Component
         return view('livewire.orders.actions', [
             'orderNumber' => $order->order_number,
             'canCancel' => app(CancelOrderService::class)->canCancel($order),
-            'canDelete' => $order->status === OrderStatus::Cancelled,
+            'canDelete' => app(DeleteOrderService::class)->canDelete($order),
         ]);
     }
 

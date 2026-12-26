@@ -5,6 +5,7 @@ namespace App\Services\Orders;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 class ListOrdersService
 {
@@ -32,6 +33,23 @@ class ListOrdersService
             ->when($customer === null && $trashed, function ($query): void {
                 $query->withCount([
                     'payments as all_payments_count' => fn ($payments) => $payments->withTrashed(),
+                ]);
+            })
+            ->when($customer === null && ! $trashed, function (Builder $query): void {
+                $query->withExists([
+                    'payments as has_unsafe_payments' => fn (Builder $payments): Builder => $payments
+                        ->withTrashed()
+                        ->whereIn('status', DeleteOrderService::UNSAFE_PAYMENT_STATUSES),
+                    'payments as has_unsafe_attempts' => fn (Builder $payments): Builder => $payments
+                        ->withTrashed()
+                        ->whereHas('attempts', fn (Builder $attempts): Builder => $attempts
+                            ->withTrashed()
+                            ->whereIn('status', DeleteOrderService::UNSAFE_ATTEMPT_STATUSES)),
+                    'payments as has_unsafe_refunds' => fn (Builder $payments): Builder => $payments
+                        ->withTrashed()
+                        ->whereHas('refunds', fn (Builder $refunds): Builder => $refunds
+                            ->withTrashed()
+                            ->whereIn('status', DeleteOrderService::UNSAFE_REFUND_STATUSES)),
                 ]);
             })
             ->when($search !== '', function ($query) use ($search, $customer): void {

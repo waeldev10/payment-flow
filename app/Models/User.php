@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Notifications\Notification as LaravelNotification;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -63,6 +64,17 @@ class User extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function routeNotificationForMail(LaravelNotification $notification): array|string|null
+    {
+        $recipientEmail = property_exists($notification, 'recipientEmail')
+            ? $notification->recipientEmail
+            : null;
+
+        return is_string($recipientEmail) && trim($recipientEmail) !== ''
+            ? $recipientEmail
+            : $this->email;
     }
 
     public function initials(): string

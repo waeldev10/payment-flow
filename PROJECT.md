@@ -48,16 +48,27 @@ Payment gateway integrations are implemented in code through contracts and provi
 - Secrets — API keys, private keys, webhook secrets, access tokens — live only in `.env` and Laravel configuration, never in the database.
 - Disabling a gateway prevents **new** payment attempts but must not block processing existing payments or incoming webhooks.
 - Provider responses and statuses are normalized by adapters before reaching application services.
+- Stripe currently uses hosted Checkout in Sandbox mode. The adapter leaves method selection to Stripe's Dashboard-configured dynamic methods and reports only `cards` as its verified baseline capability; requested `other`, mada, and PayPal options are not assumed available.
+- `StripeGatewaySeeder` provisions the Stripe record once, derives its initial active state from sandbox and webhook configuration, and preserves later administrator activation changes on reruns. Runtime readiness is checked again before new attempts.
+- Checkout return URLs are informational. Only verified Stripe webhooks can complete a payment and mark its order paid.
 
 Each adapter handles its provider API, authentication, request/response translation, status mapping, error mapping, webhook signature verification, and any provider-specific amount conversion.
+
+The shared payment gateway contract exposes normalized checkout and verified-webhook results plus explicit gateway capabilities. Requested payment methods remain business requirements until a provider adapter and account configuration confirm support.
+
+`InitiatePaymentService` owns order eligibility, ownership, gateway readiness, and the payment/attempt lifecycle. `StripeGateway` only translates provider requests and verified webhook events. A checkout return never confirms payment; only verified provider webhooks may mark the payment and order successful after a verified event matches the stored amount, currency, and payment references. An existing unresolved attempt is reused with its original idempotency key, including when a gateway has since been disabled.
+
+Gateway adapter resolution uses `PaymentGatewayRegistry` with `payment.default_gateway` and `payment.gateway_adapters` in `config/payment.php`. Readiness, initiation, and admin gateway summaries resolve adapters by gateway code, so adding a provider requires an adapter class and configuration entry rather than changes to shared payment services. Admin gateway display uses adapter-reported currencies and payment methods; only gateways with a registered adapter can be activated. Gateway readiness checks missing, mismatched, or empty currency settings before new attempts or activation.
 
 ## 4. Application Structure
 
 ### Storefront and Admin Dashboard
 
-The storefront lets authenticated users browse active products, create orders, and proceed to payment. The admin dashboard provides operational views for products, orders, payments, attempts, refunds, gateway configuration status, and webhook events without exposing secrets or sensitive provider payloads.
+The storefront lets authenticated users browse active products, create orders, and proceed to payment. The admin dashboard provides operational views for products, orders, payments, attempts, refunds, gateway configuration status, and webhook events without exposing secrets or sensitive provider payloads. Dashboard payments support URLs-backed search (payment/order/customer/provider reference), status/gateway/date filters, pagination, and a policy-protected payment details page with linked order, attempts, refunds, webhook events, and recorded notifications. Webhook administration supports search by event, payment reference, payment number, or order number, plus status, gateway, and event-type filters and links to the related payment, order, and event details.
 
 Products record their administrator owner through `created_by`. Creation workflows assign this value from the authenticated admin guard on the server; administrators can only view and manage their own products. Products without an identifiable creator remain safely inaccessible to dashboard management, and storefront visibility is governed by product status.
+
+The dashboard provides a centralized Arabic Trash page (`/dashboard/trash`) for soft-deleted users, owned products, cancelled orders, and unused payment gateways. Administrators can restore eligible records or permanently delete them when relationship safeguards allow it. Payments, payment attempts, refunds, and webhook events are retained financial/audit records and are intentionally excluded from Trash actions. Trashed orders can be restored while retaining their cancelled status; permanent order deletion remains limited to cancelled payment-free orders. Gateways can be soft-deleted only when they have no attempts or webhook events (including soft-deleted records), restore inactive, and can be permanently deleted only when unused. Product Trash access remains scoped to the owning administrator, and user permanent deletion keeps self, last-admin, order, and product safeguards.
 
 Dashboard authentication, profile, and user-management forms use Livewire components for in-page validation and updates. Authorization is enforced with policies, and Arabic validation messages are provided from `lang/ar`. The application locale and fallback locale are Arabic.
 
@@ -107,6 +118,9 @@ Lifecycle rules:
 - A network timeout is not automatically a failed payment.
 - Each attempt has a unique `idempotency_key`; provider references are unique per gateway.
 - Provider request/response data must be sanitized; no secrets or sensitive card data (including CVV) are stored.
+- Shared verified transitions are centralized in `PaymentLifecycleService`. Success only transitions a non-terminal attempt for a pending order/payment; failure and expiry only move pending/processing attempts and never overwrite a succeeded or refunded payment or paid order.
+- Checkout return/cancel URLs are informational only. Return handling derives the displayed outcome from persisted state, never mutates payment state, and offers refresh/retry UX. A cancelled return keeps the active attempt reusable; after a failed or expired attempt, retrying creates a new sequential attempt under the same Payment.
+- `checkout.session.completed` with an unpaid status keeps the attempt and payment `processing` and does not set attempt `completed_at` or order `paid_at`. Late or out-of-order failure/expiry/processing events cannot downgrade terminal payment, attempt, or order states.
 
 `OrderStatus`: `pending`, `paid`, `partially_refunded`, `refunded`, `cancelled`.
 
@@ -138,22 +152,27 @@ Rules:
 Rules:
 
 - Verify webhook signatures according to the provider's documented mechanism before trusting or processing payloads.
+- Repeated delivery of the same provider event reuses its unique gateway/event record and does not repeat financial state changes; retries remain visible through the event's processing-attempt count.
 - Store only sanitized payloads; preserve the provider's original `event_type` and `event_id`.
 - Deduplicate using the unique (`gateway_id`, `event_id`) constraint.
 - An event may belong to a PaymentAttempt, a Refund, or neither — never both simultaneously.
 - Unmatched events are preserved and may be matched later.
 - Duplicate and out-of-order events must be handled idempotently and must not revert successful payments or refunds to older states.
 - Process safely and idempotently; support retries through queued jobs where appropriate.
+- Disabled gateways still process incoming verified webhooks for their existing attempts.
+- Admin webhook search covers provider event ID/type, payment reference, payment number, and order number; stored raw provider payloads are never rendered, only an allowlisted normalized summary.
 - Payment gateway webhooks must not be stored in the ordinary `notifications` table.
 
 ## 9. Ordinary Notifications
 
 Application notifications use Laravel's built-in Notification system and database notification channel.
 
+Application notification delivery uses `App\Contracts\Notifications\NotificationDelivery`, implemented by `LaravelNotificationDelivery` through Laravel's native `Notifiable` workflow. Notification classes select supported channels (currently database and mail), may implement `ShouldQueue`, and are dispatched after the payment transaction commits. Payment services coordinate notification intent without containing channel-specific delivery logic.
+
 - The separate `notifications` table stores ordinary user notifications with ULID `id`, `type`, ULID-compatible polymorphic `notifiable`, JSON `data`, nullable `read_at`, and timestamps.
 - The User model uses `Notifiable`.
 - A ULID-aware database channel ensures database notification IDs are ULIDs.
-- Notifications are generated intentionally for meaningful user-facing events such as payment success or refund completion — not for every webhook.
+- Notifications are generated intentionally for meaningful user-facing events such as payment success, failure, or expiry — not for every webhook. Payment notifications are dispatched after the verified state transaction commits, carry safe references (order number, payment number, amount, currency), and are deduplicated per payment/type. A notification delivery failure is logged without reverting payment state.
 - Do not create a custom notification engine or notification enum without a real need. External channels, if added later, belong behind explicit integration boundaries.
 
 ## 10. Currency and Money Storage
@@ -192,7 +211,8 @@ Application notifications use Laravel's built-in Notification system and databas
 
 ## 13. Testing and Development
 
-- Pest feature tests cover schema constraints, ULID keys, relationships, enum casts, notification polymorphism, payment/refund relationships, and webhook deduplication, with workflow tests added as services are implemented.
+- Pest feature tests cover schema constraints, ULID keys, relationships, enum casts, notification polymorphism, payment/refund relationships, webhook deduplication, payment initiation/return outcomes, verified webhook lifecycle transitions, payment notifications, dashboard payment/webhook administration, centralized Trash restore/permanent-delete safeguards, gateway deletion rules, order restore, and gateway adapter resolution.
+- Arabic email testing instructions for local log/SMTP mailboxes, queue workers, and Stripe sandbox webhooks are documented in `docs/EMAIL-TESTING.md`.
 - Use factories and `RefreshDatabase` with the in-memory SQLite test database.
 - Request permission before running Laravel Pint, Pest tests, or other verification commands, as defined in the Tool Permission Policy.
 

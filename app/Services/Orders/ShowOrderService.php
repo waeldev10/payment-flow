@@ -2,7 +2,6 @@
 
 namespace App\Services\Orders;
 
-use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -11,6 +10,7 @@ class ShowOrderService
 {
     public function __construct(
         private readonly CancelOrderService $cancelOrderService,
+        private readonly DeleteOrderService $deleteOrderService,
     ) {}
 
     /**
@@ -23,6 +23,7 @@ class ShowOrderService
                 'items' => fn ($items) => $items->orderBy('created_at')->orderBy('id'),
                 'items.product:id,image,deleted_at',
                 'payments' => fn ($payments) => $payments->latest(),
+                'payments.attempts' => fn ($attempts) => $attempts->select(['id', 'payment_id', 'attempt_number', 'status', 'gateway_reference', 'checkout_url', 'initiated_at', 'completed_at'])->orderByDesc('attempt_number'),
             ])
             ->whereKey($orderId)
             ->firstOrFail();
@@ -62,7 +63,7 @@ class ShowOrderService
         return [
             'order' => $order,
             'canCancel' => $this->cancelOrderService->canCancel($order),
-            'canDelete' => $order->status === OrderStatus::Cancelled,
+            'canDelete' => $this->deleteOrderService->canDelete($order),
         ];
     }
 }

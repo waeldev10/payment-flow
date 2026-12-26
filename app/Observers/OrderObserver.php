@@ -32,6 +32,17 @@ class OrderObserver
         );
     }
 
+    public function restored(Order $order): void
+    {
+        $eventId = $order->updated_at?->toIso8601String() ?? (string) Str::ulid();
+
+        app(NotifyOrderActivity::class)->dispatch(
+            $order,
+            'restored',
+            $eventId,
+        );
+    }
+
     public function forceDeleted(Order $order): void
     {
         app(NotifyOrderActivity::class)->dispatch(

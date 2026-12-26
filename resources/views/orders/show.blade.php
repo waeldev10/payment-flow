@@ -17,6 +17,30 @@
             </div>
         </div>
 
+        @if (session('payment_error'))
+            <div role="alert" class="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">{{ session('payment_error') }}</div>
+        @elseif (session('payment_outcome'))
+            @php
+                $paymentOutcome = session('payment_outcome');
+            @endphp
+            <div role="{{ in_array($paymentOutcome, ['failed', 'expired'], true) ? 'alert' : 'status' }}" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm {{ match ($paymentOutcome) { 'succeeded' => 'border-success/20 bg-success/5 text-success', 'failed' => 'border-destructive/20 bg-destructive/5 text-destructive', 'expired' => 'border-warning/20 bg-warning/5 text-warning', 'cancelled' => 'border-border bg-surface text-foreground', default => 'border-primary/20 bg-primary/5 text-foreground' } }}">
+                <span>{{ __('payments.return_outcome.'.$paymentOutcome) }}</span>
+                @if (in_array($paymentOutcome, ['processing', 'cancelled', 'failed', 'expired'], true))
+                    <livewire:orders.payment-status-refresh
+                        :order-id="$order->id"
+                        layout="inline"
+                        :key="'payment-status-refresh-alert-'.$order->id"
+                    />
+                @endif
+            </div>
+        @elseif (session('payment_returned'))
+            <div role="status" class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground">تمت إعادتك من صفحة الدفع. يجري تأكيد حالة الدفع من مزود الخدمة؛ ستظهر الحالة هنا بعد وصول التأكيد.</div>
+        @elseif (session('payment_cancelled'))
+            <div role="status" class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground">ألغيت متابعة الدفع. يمكنك بدء الدفع من جديد ما دام الطلب قيد الانتظار.</div>
+        @elseif (session('payment_pending'))
+            <div role="status" class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground">طلب الدفع قيد المعالجة. أعد المحاولة من هذه الصفحة بعد تحديث الحالة.</div>
+        @endif
+
         <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
             <div class="min-w-0 space-y-5">
                 <x-ui.card :flat="true" class="min-w-0 p-5 sm:p-6">
@@ -71,6 +95,17 @@
                                     </div>
                                     <x-ui.status-badge :status="$payment->status->value" class="shrink-0" />
                                 </div>
+                                @if ($loop->first && $payment->attempts->isNotEmpty())
+                                    @php
+                                        $latestAttempt = $payment->attempts->first();
+                                    @endphp
+                                    <div class="pb-3 text-xs text-muted-foreground">
+                                        <span>المحاولة {{ $latestAttempt->attempt_number }}: {{ $latestAttempt->status->value }}</span>
+                                        @if ($latestAttempt->status->value === 'processing')
+                                            <span class="ms-1">— يجري التحقق من نتيجة الدفع.</span>
+                                        @endif
+                                    </div>
+                                @endif
                             @endforeach
                         </div>
                     </x-ui.card>
@@ -93,6 +128,32 @@
                         <dd class="text-base font-bold tabular-nums text-primary" dir="auto">{{ number_format($order->total_amount / 100, 2) }} {{ $order->currency }}</dd>
                     </div>
                 </dl>
+                @if ($order->status->value === 'pending')
+                    @php
+                        $latestPayment = $order->payments->first();
+                        $latestAttempt = $latestPayment?->attempts->first();
+                        $hasActiveAttempt = $latestAttempt !== null && in_array($latestAttempt->status->value, ['pending', 'processing'], true);
+                    @endphp
+                    <form method="POST" action="{{ route('orders.payment', $order) }}" class="mt-5">
+                        @csrf
+                        <x-ui.button :flat="true" type="submit" class="w-full" variant="primary" size="lg">
+                            <x-icon name="credit-card" class="h-4 w-4" />
+                            <span>{{ $latestAttempt !== null ? ($hasActiveAttempt ? __('payments.return_resume') : __('payments.return_retry')) : 'ادفع الآن' }}</span>
+                        </x-ui.button>
+                        <p class="mt-2 text-center text-[11px] leading-5 text-muted-foreground">ستكمل الدفع بأمان عبر صفحة Stripe المستضافة.</p>
+                    </form>
+                    @if ($latestAttempt !== null)
+                        <div class="mt-3">
+                            <livewire:orders.payment-status-refresh
+                                :order-id="$order->id"
+                                layout="full"
+                                :key="'payment-status-refresh-card-'.$order->id"
+                            />
+                        </div>
+                    @endif
+                @elseif ($order->status->value === 'paid')
+                    <p class="mt-4 rounded-xl border border-success/20 bg-success/5 px-3 py-3 text-sm font-semibold text-success">تم دفع هذا الطلب.</p>
+                @endif
             </x-ui.card>
         </div>
     </section>

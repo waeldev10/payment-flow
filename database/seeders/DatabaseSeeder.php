@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             DefaultAdminSeeder::class,
             DemoProductSeeder::class,
+            StripeGatewaySeeder::class,
         ]);
     }
 }

@@ -110,10 +110,10 @@
                 <h2 class="text-sm font-bold text-foreground">{{ $tab === 'deleted' ? 'الطلبات المحذوفة' : 'جميع الطلبات' }}</h2>
                 <p class="mt-0.5 text-xs text-muted-foreground">عرض {{ $this->orders->count() }} من أصل {{ $this->orders->total() }} طلب.</p>
                 @if ($tab === 'deleted')
-                    <p class="mt-1 text-[11px] leading-5 text-muted-foreground">الطلبات المحذوفة محفوظة ولا يمكن استعادتها. الحذف النهائي متاح فقط عند عدم وجود سجلات دفع مرتبطة بالطلب، وسيُحذف معه سجل منتجات الطلب.</p>
+                    <p class="mt-1 text-[11px] leading-5 text-muted-foreground">يمكن استعادة الطلبات المحذوفة. الحذف النهائي متاح فقط عند عدم وجود سجلات دفع مرتبطة بالطلب، وسيُحذف معه سجل منتجات الطلب.</p>
                 @endif
             </div>
-            <span wire:loading.inline-flex wire:target="search,applyFilters,clearFilters,deleteOrder,forceDeleteOrder,gotoPage,previousPage,nextPage" class="items-center gap-2 text-xs text-muted-foreground"><x-ui.spinner class="h-3.5 w-3.5" /> جار التحديث...</span>
+            <span wire:loading.inline-flex wire:target="search,applyFilters,clearFilters,deleteOrder,restoreOrder,forceDeleteOrder,gotoPage,previousPage,nextPage" class="items-center gap-2 text-xs text-muted-foreground"><x-ui.spinner class="h-3.5 w-3.5" /> جار التحديث...</span>
         </div>
         @error('order') <p class="border-t border-border px-5 py-3 text-xs font-medium text-destructive">{{ $message }}</p> @enderror
 
@@ -162,14 +162,21 @@
                                     <div
                                         x-data="{
                                             confirm: { open: false },
+                                            restoreConfirm: { open: false },
                                             openConfirm() {
                                                 this.confirm.open = true;
                                             },
                                             closeConfirm() {
                                                 this.confirm.open = false;
                                             },
+                                            openRestoreConfirm() {
+                                                this.restoreConfirm.open = true;
+                                            },
+                                            closeRestoreConfirm() {
+                                                this.restoreConfirm.open = false;
+                                            },
                                         }"
-                                        @keydown.escape.window="closeConfirm()"
+                                        @keydown.escape.window="closeConfirm(); closeRestoreConfirm()"
                                         class="flex items-center justify-center gap-1.5"
                                     >
                                         @if ($tab === 'deleted')
@@ -177,6 +184,15 @@
                                                 $canForceDelete = $order->status->value === 'cancelled'
                                                     && (int) ($order->all_payments_count ?? 0) === 0;
                                             @endphp
+                                            <button
+                                                type="button"
+                                                @click="openRestoreConfirm()"
+                                                class="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-primary transition-colors hover:border-primary/20 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                                aria-label="استعادة الطلب {{ $order->order_number }}"
+                                                title="استعادة الطلب"
+                                            >
+                                                <x-icon name="rotate-ccw" class="h-4 w-4" />
+                                            </button>
                                             @if ($canForceDelete)
                                                 <button
                                                     type="button"
@@ -200,10 +216,16 @@
                                                 </button>
                                             @endif
                                         @else
+                                            @php
+                                                $canDelete = $order->status->value === 'cancelled'
+                                                    && ! $order->has_unsafe_payments
+                                                    && ! $order->has_unsafe_attempts
+                                                    && ! $order->has_unsafe_refunds;
+                                            @endphp
                                             <a href="{{ route('dashboard.orders.show', $order) }}" wire:navigate class="grid h-8 w-8 place-items-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="عرض تفاصيل الطلب {{ $order->order_number }}" title="عرض التفاصيل">
                                                 <x-icon name="eye" class="h-4 w-4" />
                                             </a>
-                                            @if ($order->status->value === 'cancelled')
+                                            @if ($canDelete)
                                                 <button
                                                     type="button"
                                                     @click="openConfirm()"
@@ -213,7 +235,43 @@
                                                 >
                                                     <x-icon name="trash" class="h-4 w-4" />
                                                 </button>
+                                            @elseif ($order->status->value === 'cancelled')
+                                                <button
+                                                    type="button"
+                                                    disabled
+                                                    aria-disabled="true"
+                                                    aria-label="لا يمكن حذف الطلب {{ $order->order_number }} لوجود سجل دفع محفوظ أو حالة غير محسومة"
+                                                    title="لا يمكن حذف الطلب لوجود سجل دفع محفوظ أو حالة غير محسومة"
+                                                    class="grid h-8 w-8 cursor-not-allowed place-items-center rounded-lg border border-transparent text-muted-foreground/40 opacity-50"
+                                                >
+                                                    <x-icon name="trash" class="h-4 w-4" />
+                                                </button>
                                             @endif
+                                        @endif
+
+                                        @if ($tab === 'deleted')
+                                            <x-dashboard.confirmation-dialog :title-id="'order-restore-confirm-title-'.$order->id">
+                                                <h3 id="order-restore-confirm-title-{{ $order->id }}" class="text-base font-bold text-foreground">تأكيد استعادة الطلب</h3>
+                                                <p class="mt-2 text-xs leading-5 text-muted-foreground">ستعود حالة الطلب كما كانت قبل النقل إلى المحذوفات مع الاحتفاظ بجميع سجلاته.</p>
+                                                <p class="mt-2 break-all text-sm font-semibold text-foreground" dir="ltr">{{ $order->order_number }}</p>
+                                                @error('order')
+                                                    <p class="mt-2 text-xs font-medium text-destructive">{{ $message }}</p>
+                                                @enderror
+
+                                                <x-slot:actions>
+                                                    <x-ui.button :flat="true" type="button" variant="secondary" size="md" @click="closeRestoreConfirm()" wire:loading.attr="disabled" wire:target="restoreOrder">إلغاء</x-ui.button>
+                                                    <x-ui.button :flat="true" type="button" variant="primary" size="md" wire:click="restoreOrder('{{ $order->id }}')" wire:loading.attr="disabled" wire:target="restoreOrder">
+                                                        <span wire:loading.remove.inline-flex wire:target="restoreOrder" class="inline-flex items-center gap-2">
+                                                            <x-icon name="rotate-ccw" class="h-4 w-4" />
+                                                            <span>تأكيد الاستعادة</span>
+                                                        </span>
+                                                        <span wire:loading.inline-flex wire:target="restoreOrder" class="inline-flex items-center gap-2">
+                                                            <x-ui.spinner class="h-4 w-4" />
+                                                            <span>جار الاستعادة...</span>
+                                                        </span>
+                                                    </x-ui.button>
+                                                </x-slot:actions>
+                                            </x-dashboard.confirmation-dialog>
                                         @endif
 
                                         @if ($tab === 'deleted' && $canForceDelete)
@@ -242,7 +300,7 @@
                                                     </x-ui.button>
                                                 </x-slot:actions>
                                             </x-dashboard.confirmation-dialog>
-                                        @elseif ($tab === 'orders' && $order->status->value === 'cancelled')
+                                        @elseif ($tab === 'orders' && $canDelete)
                                             <x-dashboard.confirmation-dialog :title-id="'order-confirm-title-'.$order->id">
                                                 <h3 id="order-confirm-title-{{ $order->id }}" class="text-base font-bold text-foreground">تأكيد حذف الطلب</h3>
                                                 <p class="mt-2 text-xs leading-5 text-muted-foreground">سيُنقل الطلب إلى قائمة الطلبات المحذوفة مع الاحتفاظ بسجل المنتجات وسجلات الدفع التاريخية.</p>
