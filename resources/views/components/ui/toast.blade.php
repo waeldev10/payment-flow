@@ -1,6 +1,7 @@
 @php
     $toastInitial = [];
-    $pushToast = function ($item) use (&$toastInitial) {
+    $toastKey = 0;
+    $pushToast = function ($item) use (&$toastInitial, &$toastKey) {
         if (! is_array($item)) {
             return;
         }
@@ -18,10 +19,13 @@
         }
 
         $toastInitial[] = [
+            'key' => 'initial-'.++$toastKey,
             'type' => $type,
             'title' => ($item['title'] ?? null) !== null ? (string) $item['title'] : null,
             'message' => $message,
             'duration' => is_numeric($item['duration'] ?? null) ? (int) $item['duration'] : 4500,
+            'leaving' => false,
+            'timer' => null,
         ];
     };
 

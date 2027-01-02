@@ -6,13 +6,17 @@ use App\Enums\WebhookEventStatus;
 use App\Models\PaymentGateway;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Services\Dashboard\Payments\DeleteWebhookEventService;
+use App\Services\Dashboard\Payments\ForceDeleteWebhookEventService;
 use App\Services\Dashboard\Payments\ListWebhookEventsService;
+use App\Services\Dashboard\Payments\RestoreWebhookEventService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -37,15 +41,33 @@ class Index extends Component
     #[Url(as: 'event_type', except: '')]
     public string $eventType = '';
 
+    #[Url(as: 'tab', except: 'active')]
+    public string $tab = 'active';
+
     public function mount(): void
     {
         $this->authorizeForUser($this->admin(), 'viewAny', WebhookEvent::class);
+
+        if (! in_array($this->tab, ['active', 'deleted'], true)) {
+            $this->tab = 'active';
+        }
+
         $this->sanitizeUrlFilters();
     }
 
     public function updatedSearch(): void
     {
         $this->validateOnly('search', ['search' => ['nullable', 'string', 'max:255']]);
+        $this->resetPage();
+        unset($this->events, $this->data);
+    }
+
+    public function updatedTab(): void
+    {
+        if (! in_array($this->tab, ['active', 'deleted'], true)) {
+            $this->tab = 'active';
+        }
+
         $this->resetPage();
         unset($this->events, $this->data);
     }
@@ -83,6 +105,63 @@ class Index extends Component
         unset($this->events, $this->data);
     }
 
+    public function deleteEvent(string $eventId, DeleteWebhookEventService $service): void
+    {
+        $eventId = $this->validatedEventId($eventId);
+        $actor = $this->admin();
+        $event = WebhookEvent::query()->whereKey($eventId)->firstOrFail();
+        $this->authorizeForUser($actor, 'delete', $event);
+
+        try {
+            $service->handle($event, $actor);
+        } catch (ValidationException $exception) {
+            $this->dispatch('toast', type: 'error', title: 'تعذر الحذف', message: $this->validationMessage($exception));
+
+            throw $exception;
+        }
+
+        unset($this->events, $this->data);
+        $this->dispatch('toast', type: 'success', title: 'تم الحذف', message: __('payments.webhook_deleted'));
+    }
+
+    public function restoreEvent(string $eventId, RestoreWebhookEventService $service): void
+    {
+        $eventId = $this->validatedEventId($eventId);
+        $actor = $this->admin();
+        $event = WebhookEvent::onlyTrashed()->whereKey($eventId)->firstOrFail();
+        $this->authorizeForUser($actor, 'restore', $event);
+
+        try {
+            $service->handle($event, $actor);
+        } catch (ValidationException $exception) {
+            $this->dispatch('toast', type: 'error', title: 'تعذرت الاستعادة', message: $this->validationMessage($exception));
+
+            throw $exception;
+        }
+
+        unset($this->events, $this->data);
+        $this->dispatch('toast', type: 'success', title: 'تمت الاستعادة', message: __('payments.webhook_restored'));
+    }
+
+    public function forceDeleteEvent(string $eventId, ForceDeleteWebhookEventService $service): void
+    {
+        $eventId = $this->validatedEventId($eventId);
+        $actor = $this->admin();
+        $event = WebhookEvent::onlyTrashed()->whereKey($eventId)->firstOrFail();
+        $this->authorizeForUser($actor, 'forceDelete', $event);
+
+        try {
+            $service->handle($event, $actor);
+        } catch (ValidationException $exception) {
+            $this->dispatch('toast', type: 'error', title: 'تعذر الحذف النهائي', message: $this->validationMessage($exception));
+
+            throw $exception;
+        }
+
+        unset($this->events, $this->data);
+        $this->dispatch('toast', type: 'success', title: 'تم الحذف النهائي', message: __('payments.webhook_permanently_deleted'));
+    }
+
     /**
      * @return array{
      *     events: LengthAwarePaginator<int, WebhookEvent>,
@@ -99,6 +178,7 @@ class Index extends Component
             gatewayId: $this->gateway,
             eventType: $this->eventType,
             search: trim($this->search),
+            trashed: $this->tab === 'deleted',
         );
     }
 
@@ -145,6 +225,14 @@ class Index extends Component
         return $user;
     }
 
+    private function validatedEventId(string $eventId): string
+    {
+        return Validator::make(
+            ['eventId' => $eventId],
+            ['eventId' => ['required', 'ulid']],
+        )->validate()['eventId'];
+    }
+
     private function sanitizeUrlFilters(): void
     {
         $validStatuses = array_column(WebhookEventStatus::cases(), 'value');
@@ -160,5 +248,10 @@ class Index extends Component
         if (mb_strlen($this->eventType) > 120) {
             $this->eventType = '';
         }
+    }
+
+    private function validationMessage(ValidationException $exception): string
+    {
+        return (string) (collect($exception->errors())->flatten()->first() ?? 'تعذر تنفيذ الإجراء.');
     }
 }

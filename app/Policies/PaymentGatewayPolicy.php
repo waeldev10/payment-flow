@@ -16,19 +16,4 @@ class PaymentGatewayPolicy
     {
         return $user->role->isAdmin() && ! $gateway->trashed();
     }
-
-    public function delete(User $user, PaymentGateway $gateway): bool
-    {
-        return $user->role->isAdmin() && ! $gateway->trashed();
-    }
-
-    public function restore(User $user, PaymentGateway $gateway): bool
-    {
-        return $user->role->isAdmin() && $gateway->trashed();
-    }
-
-    public function forceDelete(User $user, PaymentGateway $gateway): bool
-    {
-        return $user->role->isAdmin() && $gateway->trashed();
-    }
 }

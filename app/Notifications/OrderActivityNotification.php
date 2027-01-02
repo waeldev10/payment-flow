@@ -44,14 +44,6 @@ class OrderActivityNotification extends ApplicationNotification
                 'dashboard.orders.index',
                 ['tab' => 'deleted'],
             ],
-            'restored' => [
-                'استعادة طلب',
-                "تمت استعادة الطلب {$this->orderNumber} للعميل {$this->customerName}.",
-                'rotate-ccw',
-                'success',
-                'dashboard.orders.show',
-                ['order' => $this->orderId],
-            ],
             'permanent_delete' => [
                 'حذف طلب نهائياً',
                 "تم حذف الطلب {$this->orderNumber} للعميل {$this->customerName} نهائياً.",

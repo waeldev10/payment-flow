@@ -2,11 +2,15 @@
 
 namespace App\Services\Dashboard\Payments;
 
+use App\Enums\OrderStatus;
+use App\Enums\PaymentAttemptStatus;
+use App\Enums\RefundStatus;
 use App\Models\Payment;
+use App\Models\PaymentAttempt;
+use App\Models\Refund;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
 
 class ShowPaymentService
@@ -15,7 +19,8 @@ class ShowPaymentService
      * @return array{
      *     payment: Payment,
      *     webhookEvents: Collection<int, WebhookEvent>,
-     *     notifications: Collection<int, DatabaseNotification>
+     *     refundableAmount: int,
+     *     canRefund: bool
      * }
      */
     public function handle(Payment $payment, User $admin): array
@@ -55,19 +60,34 @@ class ShowPaymentService
             ->limit(50)
             ->get();
 
-        $user = $payment->order?->user;
-        $notificationRecords = $user === null
-            ? new Collection
-            : $user->notifications()
-                ->where('data->payment_number', $payment->payment_number)
-                ->latest()
-                ->limit(20)
-                ->get();
+        $reservedAmount = (int) $payment->refunds
+            ->filter(fn (Refund $refund): bool => in_array($refund->status, [
+                RefundStatus::Pending,
+                RefundStatus::Processing,
+                RefundStatus::Succeeded,
+            ], true))
+            ->sum('amount');
+
+        $refundableAmount = max(0, (int) $payment->amount - $reservedAmount);
+
+        $hasRefundableAttempt = $payment->attempts->contains(
+            fn (PaymentAttempt $attempt): bool => $attempt->status === PaymentAttemptStatus::Succeeded
+                && is_string($attempt->gateway_reference)
+                && trim($attempt->gateway_reference) !== '',
+        );
+
+        $canRefund = $refundableAmount > 0
+            && $hasRefundableAttempt
+            && $payment->order !== null
+            && ! $payment->order->trashed()
+            && in_array($payment->order->status, [OrderStatus::Paid, OrderStatus::PartiallyRefunded], true)
+            && Gate::forUser($admin)->allows('refund', $payment);
 
         return [
             'payment' => $payment,
             'webhookEvents' => $webhookEvents,
-            'notifications' => $notificationRecords,
+            'refundableAmount' => $refundableAmount,
+            'canRefund' => $canRefund,
         ];
     }
 }

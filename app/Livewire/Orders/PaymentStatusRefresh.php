@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
 use App\Models\User;
+use App\Services\Payments\PaymentToast;
 use App\Services\Payments\RefreshPaymentStatusService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -50,7 +51,7 @@ class PaymentStatusRefresh extends Component
         $this->polling = $layout === 'full' && $this->hasActivePayment($order);
     }
 
-    public function pollStatus(): void
+    public function pollStatus(PaymentToast $toast): void
     {
         $actor = $this->actor();
         $order = $this->resolveOrder($actor);
@@ -63,6 +64,7 @@ class PaymentStatusRefresh extends Component
         if (in_array($outcome, ['succeeded', 'failed', 'expired', 'cancelled'], true)) {
             $this->polling = false;
             session()->flash('payment_outcome', $outcome);
+            session()->flash('toast', $toast->outcome($outcome));
             $this->redirectRoute('orders.show', ['order' => $order->getKey()], navigate: true);
 
             return;
@@ -80,7 +82,7 @@ class PaymentStatusRefresh extends Component
         }
     }
 
-    public function refresh(RefreshPaymentStatusService $service): void
+    public function refresh(RefreshPaymentStatusService $service, PaymentToast $toast): void
     {
         $actor = $this->actor();
         $order = $this->resolveOrder($actor);
@@ -90,7 +92,9 @@ class PaymentStatusRefresh extends Component
 
         if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
             $seconds = max(1, RateLimiter::availableIn($rateLimitKey));
-            session()->flash('payment_error', __('payments.payment_refresh_throttled', ['seconds' => $seconds]));
+            $message = __('payments.payment_refresh_throttled', ['seconds' => $seconds]);
+            session()->flash('payment_error', $message);
+            session()->flash('toast', $toast->error($message));
             $this->redirectRoute('orders.show', ['order' => $order->getKey()], navigate: true);
 
             return;
@@ -102,13 +106,16 @@ class PaymentStatusRefresh extends Component
         $outcome = $result['outcome'];
 
         if ($result['message'] !== null || ! in_array($outcome, ['succeeded', 'processing', 'failed', 'expired'], true)) {
-            session()->flash('payment_error', $result['message'] ?? __('payments.provider_status_unavailable'));
+            $message = $result['message'] ?? __('payments.provider_status_unavailable');
+            session()->flash('payment_error', $message);
+            session()->flash('toast', $toast->error($message));
             $this->redirectRoute('orders.show', ['order' => $order->getKey()], navigate: true);
 
             return;
         }
 
         session()->flash('payment_outcome', $outcome);
+        session()->flash('toast', $toast->outcome($outcome));
 
         if ($outcome === 'processing') {
             session()->flash('payment_pending', true);

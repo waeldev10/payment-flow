@@ -18,6 +18,5 @@ final readonly class GatewayAdminSummary
         public array $paymentMethods,
         public array $currencies,
         public array $configurationIssues,
-        public bool $canDelete = false,
     ) {}
 }

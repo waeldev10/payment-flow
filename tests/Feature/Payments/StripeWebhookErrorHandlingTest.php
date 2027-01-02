@@ -5,6 +5,9 @@ use App\Data\Payments\CheckoutSessionRequest;
 use App\Data\Payments\CheckoutSessionResult;
 use App\Data\Payments\GatewayCapabilities;
 use App\Data\Payments\PaymentResult;
+use App\Data\Payments\RefundRequest;
+use App\Data\Payments\RefundResult;
+use App\Data\Payments\RefundRetrievalResult;
 use App\Data\Payments\WebhookResult;
 
 it('returns a client error for a malformed or unsigned webhook request', function () {
@@ -41,6 +44,16 @@ it('returns a generic server error and hides internal details when webhook handl
         }
 
         public function retrieveCheckoutSession(string $providerReference): CheckoutSessionResult
+        {
+            throw new RuntimeException('not used');
+        }
+
+        public function createRefund(RefundRequest $request): RefundResult
+        {
+            throw new RuntimeException('not used');
+        }
+
+        public function retrieveRefund(string $providerReference): RefundRetrievalResult
         {
             throw new RuntimeException('not used');
         }

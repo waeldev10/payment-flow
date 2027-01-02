@@ -49,6 +49,10 @@ class WebhookEvent extends Model
             'checkout.session.expired' => 'انتهت صلاحية جلسة الدفع',
             'payment_intent.succeeded' => 'إشعار معلوماتي: نجحت نية الدفع (لا يغيّر حالة الطلب)',
             'payment_intent.payment_failed' => 'إشعار معلوماتي: فشلت نية الدفع (لا يغيّر حالة الطلب)',
+            'refund.created' => 'تم إنشاء استرداد',
+            'refund.updated' => 'تم تحديث الاسترداد',
+            'refund.failed' => 'فشل الاسترداد',
+            'charge.refund.updated' => 'تم تحديث استرداد الدفعة',
         ];
     }
 

@@ -31,7 +31,12 @@ it('creates an order from database pricing and saves purchase-time item snapshot
         ]);
 
     $order = Order::query()->sole();
-    $response->assertRedirect(route('orders.show', $order));
+    $response->assertRedirect(route('orders.show', $order))
+        ->assertSessionHas('toast', [
+            'type' => 'success',
+            'title' => __('orders.created_toast_title'),
+            'message' => __('orders.created_toast_message'),
+        ]);
     $product->update(['name' => 'Renamed Product', 'price' => 9999]);
 
     expect($order->user_id)->toBe($customer->id)
@@ -63,7 +68,10 @@ it('rejects inactive and soft-deleted products and invalid quantities', function
         ->assertNotFound();
 
     $this->post(route('products.orders.store', Product::factory()->create()->slug), ['quantity' => 0, 'submission_key' => (string) Str::ulid()])
-        ->assertSessionHasErrors('quantity');
+        ->assertSessionHasErrors('quantity')
+        ->assertSessionHas('toast', fn (array $toast): bool => $toast['type'] === 'error'
+            && $toast['title'] === __('orders.create_failed_title')
+            && $toast['message'] !== '');
 
     $this->post(route('products.orders.store', Product::factory()->create()->slug), ['quantity' => 101, 'submission_key' => (string) Str::ulid()])
         ->assertSessionHasErrors('quantity');
@@ -171,7 +179,12 @@ it('creates an order through livewire and redirects with wire:navigate', functio
 
     $component->assertRedirect(route('orders.show', $order));
 
-    expect($component->effects['redirectUsingNavigate'] ?? false)->toBeTrue()
+    expect(session('toast'))->toBe([
+        'type' => 'success',
+        'title' => __('orders.created_toast_title'),
+        'message' => __('orders.created_toast_message'),
+    ])
+        ->and($component->effects['redirectUsingNavigate'] ?? false)->toBeTrue()
         ->and($order->user_id)->toBe($customer->id)
         ->and($order->total_amount)->toBe(3750)
         ->and($order->currency)->toBe('SAR');
@@ -197,13 +210,15 @@ it('validates the quantity in the livewire order form', function () {
         ->test(Create::class, ['product' => $product])
         ->set('quantity', 0)
         ->call('create')
-        ->assertHasErrors('quantity');
+        ->assertHasErrors('quantity')
+        ->assertDispatched('toast');
 
     Livewire::actingAs($customer, 'web')
         ->test(Create::class, ['product' => $product])
         ->set('quantity', 101)
         ->call('create')
-        ->assertHasErrors('quantity');
+        ->assertHasErrors('quantity')
+        ->assertDispatched('toast');
 
     expect(Order::query()->count())->toBe(0);
 });

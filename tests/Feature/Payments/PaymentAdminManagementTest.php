@@ -5,6 +5,9 @@ use App\Data\Payments\CheckoutSessionRequest;
 use App\Data\Payments\CheckoutSessionResult;
 use App\Data\Payments\GatewayCapabilities;
 use App\Data\Payments\PaymentResult;
+use App\Data\Payments\RefundRequest;
+use App\Data\Payments\RefundResult;
+use App\Data\Payments\RefundRetrievalResult;
 use App\Data\Payments\WebhookResult;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentStatus;
@@ -128,7 +131,7 @@ it('shows the latest attempt gateway for payments in the admin listing', functio
         ->not->toContain('First Gateway');
 });
 
-it('shows safe payment details without provider payloads and links associated records', function () {
+it('shows safe payment details without provider payloads or a notifications card and links associated records', function () {
     $admin = User::factory()->admin()->create();
     $customer = User::factory()->create(['name' => 'Detail Buyer', 'email' => 'detail-buyer@example.com']);
     $order = Order::factory()->for($customer)->create([
@@ -214,9 +217,10 @@ it('shows safe payment details without provider payloads and links associated re
         ->assertSee('re_detail_safe_ref')
         ->assertSee('فشل الدفع بعد المعالجة')
         ->assertSee('checkout.session.async_payment_failed')
-        ->assertSee('نوع حدث آخر')
+        ->assertSee('تم تحديث الاسترداد')
         ->assertSee('refund.updated')
-        ->assertSee('تأكيد الدفع')
+        ->assertDontSee('الإشعارات المرتبطة')
+        ->assertDontSee('تأكيد الدفع')
         ->assertSee(route('dashboard.orders.show', $order), false)
         ->assertSee(route('dashboard.gateways.webhooks.show', $event), false)
         ->assertSee(route('dashboard.gateways.webhooks.show', $refundEvent), false)
@@ -665,6 +669,16 @@ class PaymentExtensibilityFakeGateway implements PaymentGateway
     }
 
     public function retrieveCheckoutSession(string $providerReference): CheckoutSessionResult
+    {
+        throw new RuntimeException('Not used in this test.');
+    }
+
+    public function createRefund(RefundRequest $request): RefundResult
+    {
+        throw new RuntimeException('Not used in this test.');
+    }
+
+    public function retrieveRefund(string $providerReference): RefundRetrievalResult
     {
         throw new RuntimeException('Not used in this test.');
     }

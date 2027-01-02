@@ -4,7 +4,6 @@ namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Messages\MailMessage;
 
 class PaymentSucceededNotification extends ApplicationNotification implements ShouldQueue
 {
@@ -16,7 +15,6 @@ class PaymentSucceededNotification extends ApplicationNotification implements Sh
         public string $paymentNumber,
         public int $amount,
         public string $currency,
-        public ?string $recipientEmail = null,
     ) {}
 
     /**
@@ -24,7 +22,7 @@ class PaymentSucceededNotification extends ApplicationNotification implements Sh
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return ['database'];
     }
 
     /**
@@ -45,20 +43,5 @@ class PaymentSucceededNotification extends ApplicationNotification implements Sh
             'currency' => $this->currency,
             'status' => 'succeeded',
         ]);
-    }
-
-    public function toMail(object $notifiable): MailMessage
-    {
-        return (new MailMessage)
-            ->subject(__('payments.email_subject', ['order' => $this->orderNumber]))
-            ->greeting(__('payments.email_greeting'))
-            ->line(__('payments.email_confirmed', ['order' => $this->orderNumber]))
-            ->line(__('payments.email_reference', ['payment' => $this->paymentNumber]))
-            ->line(__('payments.email_amount', [
-                'amount' => number_format($this->amount / 100, 2),
-                'currency' => $this->currency,
-            ]))
-            ->action(__('payments.view_order'), route('orders.show', $this->orderId))
-            ->line(__('payments.email_footer'));
     }
 }

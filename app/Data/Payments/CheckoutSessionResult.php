@@ -20,6 +20,7 @@ final readonly class CheckoutSessionResult
         public array $metadata = [],
         public ?string $errorCode = null,
         public ?string $errorMessage = null,
+        public ?string $paymentIntentReference = null,
     ) {}
 
     /**
@@ -33,7 +34,8 @@ final readonly class CheckoutSessionResult
      *     currency: string|null,
      *     metadata: array<string, string>,
      *     error_code: string|null,
-     *     error_message: string|null
+     *     error_message: string|null,
+     *     payment_intent_reference: string|null
      * }
      */
     public function toArray(): array
@@ -49,6 +51,7 @@ final readonly class CheckoutSessionResult
             'metadata' => $this->metadata,
             'error_code' => $this->errorCode,
             'error_message' => $this->errorMessage,
+            'payment_intent_reference' => $this->paymentIntentReference,
         ];
     }
 }

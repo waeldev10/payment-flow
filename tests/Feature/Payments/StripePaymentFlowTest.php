@@ -1,10 +1,14 @@
 <?php
 
+use App\Contracts\Notifications\NotificationDelivery;
 use App\Contracts\Payments\PaymentGateway;
 use App\Data\Payments\CheckoutSessionRequest;
 use App\Data\Payments\CheckoutSessionResult;
 use App\Data\Payments\GatewayCapabilities;
 use App\Data\Payments\PaymentResult;
+use App\Data\Payments\RefundRequest;
+use App\Data\Payments\RefundResult;
+use App\Data\Payments\RefundRetrievalResult;
 use App\Data\Payments\WebhookResult;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentAttemptStatus;
@@ -12,6 +16,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\WebhookEventStatus;
 use App\Exceptions\PaymentGatewayConfigurationException;
 use App\Gateways\Stripe\StripeGateway;
+use App\Mail\OrderPaidMail;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentAttempt;
@@ -20,10 +25,12 @@ use App\Models\User;
 use App\Notifications\PaymentExpiredNotification;
 use App\Notifications\PaymentSucceededNotification;
 use App\Services\Payments\InitiatePaymentService;
+use App\Services\Payments\PaymentNotificationService;
 use App\Services\Payments\ProcessStripeWebhookService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\AnonymousNotifiable;
-use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification as BaseNotification;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Stripe\ApiRequestor;
 use Stripe\Exception\ApiConnectionException;
@@ -83,7 +90,12 @@ it('initiates a customer checkout using trusted order totals and reuses the same
 
     $this->actingAs($customer, 'web')
         ->post(route('orders.payment', $order), ['amount' => 1, 'currency' => 'YER'])
-        ->assertRedirect('https://checkout.stripe.test/session');
+        ->assertRedirect('https://checkout.stripe.test/session')
+        ->assertSessionHas('toast', [
+            'type' => 'success',
+            'title' => __('payments.toasts.initiated_title'),
+            'message' => __('payments.toasts.initiated_message'),
+        ]);
 
     $attempt = PaymentAttempt::query()->with('payment')->sole();
     expect($capturedRequest?->amountMinor)->toBe(15499)
@@ -127,6 +139,16 @@ it('rejects guest and cross-customer payment attempts and does not pay ineligibl
             throw new RuntimeException('Not used in this test.');
         }
 
+        public function createRefund(RefundRequest $request): RefundResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function retrieveRefund(string $providerReference): RefundRetrievalResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
         public function verifyWebhookSignature(string $payload, array $headers): bool
         {
             return false;
@@ -144,7 +166,11 @@ it('rejects guest and cross-customer payment attempts and does not pay ineligibl
     $this->actingAs($customer, 'web')->post(route('orders.payment', $order))->assertForbidden();
 
     $paidOrder = Order::factory()->for($customer)->create(['status' => OrderStatus::Paid]);
-    $this->post(route('orders.payment', $paidOrder))->assertSessionHas('payment_error');
+    $this->post(route('orders.payment', $paidOrder))
+        ->assertSessionHas('payment_error')
+        ->assertSessionHas('toast', fn (array $toast): bool => $toast['type'] === 'error'
+            && $toast['title'] === __('payments.toasts.error_title')
+            && $toast['message'] === session('payment_error'));
 
     expect(Payment::query()->count())->toBe(0);
 });
@@ -172,6 +198,16 @@ it('returns a safe configuration error before creating financial records when St
         }
 
         public function retrieveCheckoutSession(string $providerReference): CheckoutSessionResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function createRefund(RefundRequest $request): RefundResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function retrieveRefund(string $providerReference): RefundRetrievalResult
         {
             throw new RuntimeException('Not used in this test.');
         }
@@ -225,6 +261,16 @@ it('keeps a timed out checkout attempt processing and reuses its idempotency key
             throw new RuntimeException('Not used in this test.');
         }
 
+        public function createRefund(RefundRequest $request): RefundResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function retrieveRefund(string $providerReference): RefundRetrievalResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
         public function verifyWebhookSignature(string $payload, array $headers): bool
         {
             return false;
@@ -237,7 +283,14 @@ it('keeps a timed out checkout attempt processing and reuses its idempotency key
     };
     app()->instance(PaymentGateway::class, $gateway);
 
-    $this->actingAs($customer, 'web')->post(route('orders.payment', $order))->assertSessionHas('payment_pending');
+    $this->actingAs($customer, 'web')
+        ->post(route('orders.payment', $order))
+        ->assertSessionHas('payment_pending')
+        ->assertSessionHas('toast', [
+            'type' => 'info',
+            'title' => __('payments.toasts.pending_title'),
+            'message' => __('payments.toasts.pending_message'),
+        ]);
     $this->post(route('orders.payment', $order))->assertSessionHas('payment_pending');
 
     expect(PaymentAttempt::query()->count())->toBe(1)
@@ -290,6 +343,16 @@ it('reuses an existing checkout attempt after its gateway is disabled', function
             throw new RuntimeException('Not used in this test.');
         }
 
+        public function createRefund(RefundRequest $request): RefundResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function retrieveRefund(string $providerReference): RefundRetrievalResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
         public function verifyWebhookSignature(string $payload, array $headers): bool
         {
             return false;
@@ -308,8 +371,9 @@ it('reuses an existing checkout attempt after its gateway is disabled', function
         ->toBe('https://checkout.stripe.test/already-created');
 });
 
-it('processes a verified successful webhook once, updates payment and order, and queues one safe notification', function () {
+it('processes a verified successful webhook once, updates payment and order, and queues one safe in-app notification', function () {
     Notification::fake();
+    Mail::fake();
 
     $customer = User::factory()->create();
     $order = Order::factory()->for($customer)->create(['total_amount' => 8200, 'currency' => 'USD']);
@@ -345,9 +409,13 @@ it('processes a verified successful webhook once, updates payment and order, and
     Notification::assertSentToOnce($customer, PaymentSucceededNotification::class);
     $notification = Notification::sent($customer, PaymentSucceededNotification::class)->first();
     expect($notification)->toBeInstanceOf(PaymentSucceededNotification::class)
+        ->and($notification->via($customer))->toBe(['database'])
         ->and($notification->amount)->toBe(8200)
         ->and($notification->currency)->toBe('USD')
         ->and($notification->toArray(new AnonymousNotifiable))->not->toHaveKeys(['secret', 'payload', 'card_number', 'cvv']);
+
+    Mail::assertQueuedOnce(OrderPaidMail::class);
+    Mail::assertNothingSent();
 });
 
 it('accepts a signed Stripe webhook through the CSRF-exempt endpoint and rejects invalid signatures', function () {
@@ -591,7 +659,7 @@ it('normalizes Stripe request rejection into a safe definite failure', function 
     }
 });
 
-it('queues customer payment notices through Laravel database and mail channels with safe content', function () {
+it('queues customer payment notices through the Laravel database channel with safe content', function () {
     $notification = new PaymentSucceededNotification(
         orderId: '01J00000000000000000000000',
         orderNumber: 'ORD-SAFE-100',
@@ -601,10 +669,9 @@ it('queues customer payment notices through Laravel database and mail channels w
     );
 
     expect($notification)->toBeInstanceOf(ShouldQueue::class)
-        ->and($notification->via(new AnonymousNotifiable))->toBe(['database', 'mail'])
+        ->and($notification->via(new AnonymousNotifiable))->toBe(['database'])
         ->and($notification->toArray(new AnonymousNotifiable))->toHaveKeys(['order_number', 'payment_number', 'amount', 'currency', 'status'])
-        ->and($notification->toArray(new AnonymousNotifiable))->not->toHaveKeys(['secret', 'provider_payload', 'card_number', 'cvv'])
-        ->and($notification->toMail(new AnonymousNotifiable))->toBeInstanceOf(MailMessage::class);
+        ->and($notification->toArray(new AnonymousNotifiable))->not->toHaveKeys(['secret', 'provider_payload', 'card_number', 'cvv']);
 });
 
 it('verifies a Stripe signature and normalizes only the supported checkout event fields', function () {
@@ -754,7 +821,12 @@ it('marks the order paid when Continue Payment verifies a completed Stripe sessi
     $this->actingAs($customer, 'web')
         ->post(route('orders.payment', $order))
         ->assertRedirect(route('orders.show', $order))
-        ->assertSessionHas('payment_outcome', 'succeeded');
+        ->assertSessionHas('payment_outcome', 'succeeded')
+        ->assertSessionHas('toast', [
+            'type' => 'success',
+            'title' => __('payments.toasts.succeeded_title'),
+            'message' => __('payments.return_outcome.succeeded'),
+        ]);
 
     expect($order->fresh()->status)->toBe(OrderStatus::Paid)
         ->and($order->fresh()->paid_at)->not->toBeNull()
@@ -805,6 +877,9 @@ it('keeps a completed but unpaid Stripe session processing without starting anot
         ->post(route('orders.payment', $order))
         ->assertRedirect(route('orders.show', $order))
         ->assertSessionHas('payment_error', __('payments.payment_pending'))
+        ->assertSessionHas('toast', fn (array $toast): bool => $toast['type'] === 'error'
+            && $toast['title'] === __('payments.toasts.error_title')
+            && $toast['message'] === __('payments.payment_pending'))
         ->assertSessionMissing('payment_outcome');
 
     expect($order->fresh()->status)->toBe(OrderStatus::Pending)
@@ -892,6 +967,7 @@ it('retrieves and normalizes Stripe checkout session status through the official
             'amount_total' => 5200,
             'currency' => 'usd',
             'url' => 'https://checkout.stripe.test/retrieve',
+            'payment_intent' => 'pi_test_retrieve',
             'metadata' => [
                 'order_id' => 'order-ulid',
                 'payment_id' => 'payment-ulid',
@@ -909,6 +985,7 @@ it('retrieves and normalizes Stripe checkout session status through the official
             ->and($paid->amountMinor)->toBe(5200)
             ->and($paid->currency)->toBe('USD')
             ->and($paid->checkoutUrl)->toBe('https://checkout.stripe.test/retrieve')
+            ->and($paid->paymentIntentReference)->toBe('pi_test_retrieve')
             ->and($paid->metadata)->not->toHaveKey('unsafe')
             ->and(strtoupper($client->method))->toBe('GET')
             ->and($client->absUrl)->toContain('/v1/checkout/sessions/cs_test_retrieve');
@@ -999,4 +1076,138 @@ it('does not treat an unpaid async success webhook or a PaymentIntent failure as
         ->and($intentResult->paymentReference)->toBeNull()
         ->and($intentResult->paymentStatus)->toBeNull()
         ->and($intentResult->paymentIntentReference)->toBe('pi_intent_failed');
+});
+
+it('queues exactly one automatic email when a verified payment succeeds', function () {
+    Mail::fake();
+
+    $customer = User::factory()->create(['email' => 'buyer@example.test']);
+    $order = Order::factory()->for($customer)->create([
+        'order_number' => 'ORD-AUTO-EMAIL-001',
+        'customer_email' => 'buyer@example.test',
+        'total_amount' => 8200,
+        'currency' => 'USD',
+    ]);
+    $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Processing, PaymentAttemptStatus::Processing);
+    $records['gateway']->update(['code' => 'stripe']);
+    $records['attempt']->update(['gateway_reference' => 'cs_no_auto_email']);
+
+    $result = new WebhookResult(
+        eventId: 'evt_no_auto_email',
+        eventType: 'checkout.session.completed',
+        paymentReference: 'cs_no_auto_email',
+        paymentStatus: PaymentAttemptStatus::Succeeded,
+        amountMinor: 8200,
+        currency: 'USD',
+        metadata: [
+            'order_id' => (string) $order->getKey(),
+            'payment_id' => (string) $records['payment']->getKey(),
+            'payment_attempt_id' => (string) $records['attempt']->getKey(),
+        ],
+    );
+
+    app(ProcessStripeWebhookService::class)->handle($records['gateway'], $result);
+
+    Mail::assertQueuedOnce(OrderPaidMail::class);
+    Mail::assertQueued(OrderPaidMail::class, 'buyer@example.test');
+    Mail::assertNothingSent();
+
+    expect($records['payment']->fresh()->status)->toBe(PaymentStatus::Succeeded)
+        ->and($order->fresh()->status)->toBe(OrderStatus::Paid);
+});
+
+it('does not send an in-app success notification while the payment is still processing', function () {
+    Notification::fake();
+
+    $customer = User::factory()->create(['email' => 'buyer@example.test']);
+    $order = Order::factory()->for($customer)->create([
+        'order_number' => 'ORD-PENDING-NO-NOTIFY',
+        'customer_email' => 'buyer@example.test',
+        'total_amount' => 5100,
+        'currency' => 'USD',
+    ]);
+    $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Processing, PaymentAttemptStatus::Processing);
+    $records['gateway']->update(['code' => 'stripe']);
+    $records['attempt']->update(['gateway_reference' => 'cs_pending_no_notify']);
+
+    $result = new WebhookResult(
+        eventId: 'evt_pending_no_notify',
+        eventType: 'checkout.session.async_payment_succeeded',
+        paymentReference: 'cs_pending_no_notify',
+        paymentStatus: PaymentAttemptStatus::Processing,
+        amountMinor: 5100,
+        currency: 'USD',
+        metadata: [
+            'order_id' => (string) $order->getKey(),
+            'payment_id' => (string) $records['payment']->getKey(),
+            'payment_attempt_id' => (string) $records['attempt']->getKey(),
+        ],
+    );
+
+    app(ProcessStripeWebhookService::class)->handle($records['gateway'], $result);
+    app(PaymentNotificationService::class)->paymentSucceeded((string) $records['payment']->getKey());
+
+    Notification::assertNotSentTo($customer, PaymentSucceededNotification::class);
+    expect($order->fresh()->status)->toBe(OrderStatus::Pending);
+});
+
+it('does not send duplicate in-app notifications when the same successful webhook is processed more than once', function () {
+    Notification::fake();
+
+    $customer = User::factory()->create(['email' => 'buyer@example.test']);
+    $order = Order::factory()->for($customer)->create([
+        'order_number' => 'ORD-NOTIFY-DUP',
+        'customer_email' => 'buyer@example.test',
+        'total_amount' => 8200,
+        'currency' => 'USD',
+    ]);
+    $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Processing, PaymentAttemptStatus::Processing);
+    $records['gateway']->update(['code' => 'stripe']);
+    $records['attempt']->update(['gateway_reference' => 'cs_notify_dup']);
+
+    $result = new WebhookResult(
+        eventId: 'evt_notify_dup',
+        eventType: 'checkout.session.completed',
+        paymentReference: 'cs_notify_dup',
+        paymentStatus: PaymentAttemptStatus::Succeeded,
+        amountMinor: 8200,
+        currency: 'USD',
+        metadata: [
+            'order_id' => (string) $order->getKey(),
+            'payment_id' => (string) $records['payment']->getKey(),
+            'payment_attempt_id' => (string) $records['attempt']->getKey(),
+        ],
+    );
+
+    app(ProcessStripeWebhookService::class)->handle($records['gateway'], $result);
+    app(ProcessStripeWebhookService::class)->handle($records['gateway'], $result);
+
+    Notification::assertSentToTimes($customer, PaymentSucceededNotification::class, 1);
+    expect($records['payment']->fresh()->status)->toBe(PaymentStatus::Succeeded);
+});
+
+it('does not let a notification delivery failure reverse a successful payment', function () {
+    app()->bind(NotificationDelivery::class, fn () => new class implements NotificationDelivery
+    {
+        public function send(User $recipient, BaseNotification $notification): void
+        {
+            throw new RuntimeException('notification transport unavailable');
+        }
+    });
+
+    $customer = User::factory()->create(['email' => 'buyer@example.test']);
+    $order = Order::factory()->for($customer)->create([
+        'order_number' => 'ORD-EMAIL-FAIL',
+        'customer_email' => 'buyer@example.test',
+        'total_amount' => 8200,
+        'currency' => 'USD',
+        'status' => OrderStatus::Paid,
+        'paid_at' => now(),
+    ]);
+    $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Succeeded, PaymentAttemptStatus::Succeeded);
+
+    app(PaymentNotificationService::class)->paymentSucceeded((string) $records['payment']->getKey());
+
+    expect($records['payment']->fresh()->status)->toBe(PaymentStatus::Succeeded)
+        ->and($order->fresh()->status)->toBe(OrderStatus::Paid);
 });

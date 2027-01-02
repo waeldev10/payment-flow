@@ -10,7 +10,6 @@ use App\Http\Controllers\Dashboard\ProductController as DashboardProductControll
 use App\Http\Controllers\Dashboard\ProfileController;
 use App\Http\Controllers\Dashboard\RefundController;
 use App\Http\Controllers\Dashboard\SettingsController;
-use App\Http\Controllers\Dashboard\TrashController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\WebhookController;
 use App\Http\Controllers\NotificationController;
@@ -77,8 +76,10 @@ Route::prefix('dashboard')->name('dashboard.')->middleware(['admin'])->group(fun
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::get('/payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
+    Route::post('/payments/{payment}/refunds', [RefundController::class, 'store'])->name('payments.refunds.store');
     Route::get('/refunds', [RefundController::class, 'index'])->name('refunds.index');
     Route::get('/gateways/', [GatewayController::class, 'index'])->name('gateways.index');
+    Route::get('/gateways/{gateway}/edit', [GatewayController::class, 'edit'])->name('gateways.edit');
     Route::patch('/gateways/{gateway}', [GatewayController::class, 'toggle'])->name('gateways.toggle');
     Route::get('/gateways/webhooks', [WebhookController::class, 'index'])->name('gateways.webhooks');
     Route::get('/gateways/webhooks/{event}', [WebhookController::class, 'show'])->name('gateways.webhooks.show');
@@ -99,6 +100,5 @@ Route::prefix('dashboard')->name('dashboard.')->middleware(['admin'])->group(fun
         Route::get('/{user}/edit', 'edit')->name('edit');
     });
 
-    Route::get('/trash', [TrashController::class, 'index'])->name('trash.index');
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
 });

@@ -6,13 +6,17 @@ use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Models\PaymentGateway;
 use App\Models\User;
+use App\Services\Dashboard\Payments\DeletePaymentService;
+use App\Services\Dashboard\Payments\ForceDeletePaymentService;
 use App\Services\Dashboard\Payments\ListPaymentsService;
+use App\Services\Dashboard\Payments\RestorePaymentService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -40,15 +44,33 @@ class Index extends Component
     #[Url(as: 'to', except: '')]
     public string $dateTo = '';
 
+    #[Url(as: 'tab', except: 'active')]
+    public string $tab = 'active';
+
     public function mount(): void
     {
         $this->authorizeForUser($this->admin(), 'viewAny', Payment::class);
+
+        if (! in_array($this->tab, ['active', 'deleted'], true)) {
+            $this->tab = 'active';
+        }
+
         $this->sanitizeUrlFilters();
     }
 
     public function updatedSearch(): void
     {
         $this->validateOnly('search', ['search' => ['nullable', 'string', 'max:255']]);
+        $this->resetPage();
+        unset($this->payments);
+    }
+
+    public function updatedTab(): void
+    {
+        if (! in_array($this->tab, ['active', 'deleted'], true)) {
+            $this->tab = 'active';
+        }
+
         $this->resetPage();
         unset($this->payments);
     }
@@ -96,6 +118,63 @@ class Index extends Component
         unset($this->payments);
     }
 
+    public function deletePayment(string $paymentId, DeletePaymentService $service): void
+    {
+        $paymentId = $this->validatedPaymentId($paymentId);
+        $actor = $this->admin();
+        $payment = Payment::query()->whereKey($paymentId)->firstOrFail();
+        $this->authorizeForUser($actor, 'delete', $payment);
+
+        try {
+            $service->handle($payment, $actor);
+        } catch (ValidationException $exception) {
+            $this->dispatch('toast', type: 'error', title: 'تعذر الحذف', message: $this->validationMessage($exception));
+
+            throw $exception;
+        }
+
+        unset($this->payments, $this->statistics);
+        $this->dispatch('toast', type: 'success', title: 'تم الحذف', message: __('payments.payment_deleted'));
+    }
+
+    public function restorePayment(string $paymentId, RestorePaymentService $service): void
+    {
+        $paymentId = $this->validatedPaymentId($paymentId);
+        $actor = $this->admin();
+        $payment = Payment::onlyTrashed()->whereKey($paymentId)->firstOrFail();
+        $this->authorizeForUser($actor, 'restore', $payment);
+
+        try {
+            $service->handle($payment, $actor);
+        } catch (ValidationException $exception) {
+            $this->dispatch('toast', type: 'error', title: 'تعذرت الاستعادة', message: $this->validationMessage($exception));
+
+            throw $exception;
+        }
+
+        unset($this->payments, $this->statistics);
+        $this->dispatch('toast', type: 'success', title: 'تمت الاستعادة', message: __('payments.payment_restored'));
+    }
+
+    public function forceDeletePayment(string $paymentId, ForceDeletePaymentService $service): void
+    {
+        $paymentId = $this->validatedPaymentId($paymentId);
+        $actor = $this->admin();
+        $payment = Payment::onlyTrashed()->whereKey($paymentId)->firstOrFail();
+        $this->authorizeForUser($actor, 'forceDelete', $payment);
+
+        try {
+            $service->handle($payment, $actor);
+        } catch (ValidationException $exception) {
+            $this->dispatch('toast', type: 'error', title: 'تعذر الحذف النهائي', message: $this->validationMessage($exception));
+
+            throw $exception;
+        }
+
+        unset($this->payments, $this->statistics);
+        $this->dispatch('toast', type: 'success', title: 'تم الحذف النهائي', message: __('payments.payment_permanently_deleted'));
+    }
+
     /**
      * @return LengthAwarePaginator<int, Payment>
      */
@@ -110,6 +189,7 @@ class Index extends Component
             gatewayId: $this->gateway,
             dateFrom: $this->dateFrom !== '' && $this->isValidDate($this->dateFrom) ? $this->dateFrom : null,
             dateTo: $this->dateTo !== '' && $this->isValidDate($this->dateTo) ? $this->dateTo : null,
+            trashed: $this->tab === 'deleted',
         )['payments'];
     }
 
@@ -147,6 +227,14 @@ class Index extends Component
         return $user;
     }
 
+    private function validatedPaymentId(string $paymentId): string
+    {
+        return Validator::make(
+            ['paymentId' => $paymentId],
+            ['paymentId' => ['required', 'ulid']],
+        )->validate()['paymentId'];
+    }
+
     private function sanitizeUrlFilters(): void
     {
         $validStatuses = array_column(PaymentStatus::cases(), 'value');
@@ -182,5 +270,10 @@ class Index extends Component
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         return $date !== false && $date->format('Y-m-d') === $value;
+    }
+
+    private function validationMessage(ValidationException $exception): string
+    {
+        return (string) (collect($exception->errors())->flatten()->first() ?? 'تعذر تنفيذ الإجراء.');
     }
 }

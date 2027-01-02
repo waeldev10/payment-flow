@@ -58,13 +58,19 @@
                     <div class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                         <a href="{{ route('dashboard.gateways.webhooks', ['gateway' => $gateway->id]) }}" class="text-xs font-semibold text-link hover:underline">عرض الأحداث ({{ $gateway->webhook_events_count }})</a>
 
-                        <livewire:dashboard.gateways.toggle
-                            :gateway-id="$gateway->getKey()"
-                            :is-active="$gateway->is_active"
-                            :gateway-name="$gateway->name"
-                            :can-delete="$summary->canDelete"
-                            wire:key="gateway-toggle-{{ $gateway->id }}"
-                        />
+                        <div class="flex flex-wrap items-center gap-2">
+                            <x-ui.button :flat="true" :href="route('dashboard.gateways.edit', $gateway)" variant="secondary" size="sm">
+                                <x-icon name="pencil" class="h-3.5 w-3.5" />
+                                تعديل
+                            </x-ui.button>
+
+                            <livewire:dashboard.gateways.toggle
+                                :gateway-id="$gateway->getKey()"
+                                :is-active="$gateway->is_active"
+                                :gateway-name="$gateway->name"
+                                wire:key="gateway-toggle-{{ $gateway->id }}"
+                            />
+                        </div>
                     </div>
                 </x-ui.card>
             @endforeach

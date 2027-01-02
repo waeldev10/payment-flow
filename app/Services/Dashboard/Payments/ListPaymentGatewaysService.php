@@ -23,7 +23,6 @@ class ListPaymentGatewaysService
     {
         $gateways = PaymentGateway::query()
             ->withCount([
-                'attempts' => fn ($query) => $query->withTrashed(),
                 'webhookEvents' => fn ($query) => $query->withTrashed(),
             ])
             ->orderBy('name')
@@ -39,8 +38,6 @@ class ListPaymentGatewaysService
                     paymentMethods: $capabilities->paymentMethods,
                     currencies: $capabilities->currencies,
                     configurationIssues: $capabilities->configurationIssues,
-                    canDelete: (int) $gateway->attempts_count === 0
-                        && (int) $gateway->webhook_events_count === 0,
                 );
             });
 

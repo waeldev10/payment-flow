@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Services\Orders\DeleteOrderService;
 use App\Services\Orders\ForceDeleteOrderService;
 use App\Services\Orders\ListOrdersService;
-use App\Services\Orders\RestoreOrderService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -130,19 +129,6 @@ class Index extends Component
 
         unset($this->orders, $this->statistics);
         $this->dispatch('toast', type: 'success', title: 'تم الحذف', message: __('orders.deleted'));
-    }
-
-    public function restoreOrder(string $orderId, RestoreOrderService $service): void
-    {
-        $orderId = $this->validatedOrderId($orderId);
-        $actor = $this->admin();
-        $order = Order::onlyTrashed()->whereKey($orderId)->firstOrFail();
-        $this->authorizeForUser($actor, 'restore', $order);
-
-        $service->handle($order, $actor);
-
-        unset($this->orders, $this->statistics);
-        $this->dispatch('toast', type: 'success', title: 'تمت الاستعادة', message: __('orders.restored'));
     }
 
     public function forceDeleteOrder(string $orderId, ForceDeleteOrderService $service): void

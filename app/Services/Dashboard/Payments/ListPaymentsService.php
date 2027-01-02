@@ -2,10 +2,12 @@
 
 namespace App\Services\Dashboard\Payments;
 
+use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use App\Models\PaymentGateway;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class ListPaymentsService
@@ -26,12 +28,23 @@ class ListPaymentsService
         string $gatewayId = '',
         ?string $dateFrom = null,
         ?string $dateTo = null,
+        bool $trashed = false,
     ): array {
         $payments = Payment::query()
+            ->when($trashed, fn ($query) => $query->onlyTrashed())
             ->with([
                 'order' => fn ($query) => $query->withTrashed()->select(['id', 'user_id', 'order_number', 'customer_email', 'deleted_at']),
                 'order.user:id,name,email,deleted_at',
                 'latestAttempt.gateway' => fn ($query) => $query->withTrashed()->select(['id', 'name', 'code']),
+            ])
+            ->withCount([
+                'attempts' => fn ($query) => $query->withTrashed(),
+                'refunds' => fn ($query) => $query->withTrashed(),
+            ])
+            ->withExists([
+                'attempts as has_active_attempts' => fn (Builder $query): Builder => $query
+                    ->withTrashed()
+                    ->whereIn('status', [PaymentAttemptStatus::Pending->value, PaymentAttemptStatus::Processing->value]),
             ])
             ->when($search !== '', function ($query) use ($search): void {
                 $like = '%'.$search.'%';

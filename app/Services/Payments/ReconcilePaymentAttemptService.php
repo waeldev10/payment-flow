@@ -24,6 +24,7 @@ class ReconcilePaymentAttemptService
         private readonly PaymentStateValidator $validator,
         private readonly PaymentLifecycleService $lifecycle,
         private readonly PaymentNotificationService $notifications,
+        private readonly PaymentIntentReferenceService $paymentIntentReferences,
     ) {}
 
     /**
@@ -152,6 +153,8 @@ class ReconcilePaymentAttemptService
                     && blank($lockedAttempt->checkout_url)) {
                     $lockedAttempt->forceFill(['checkout_url' => $session->checkoutUrl])->save();
                 }
+
+                $this->paymentIntentReferences->remember($lockedAttempt, $session->paymentIntentReference);
 
                 $notification = null;
 

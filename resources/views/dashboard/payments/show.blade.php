@@ -45,53 +45,17 @@
                         <dt class="text-[11px] text-muted-foreground">وقت التأكيد</dt>
                         <dd class="mt-1 text-sm font-semibold text-foreground">{{ $payment->paid_at?->locale('ar')->translatedFormat('j F Y، H:i') ?? '—' }}</dd>
                         @if ($payment->order)
-                            <dd class="mt-1 text-[11px] text-muted-foreground">حالة الطلب: {{ $payment->order->status->value }}</dd>
+                            <dd class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                <span>حالة الطلب:</span>
+                                <x-ui.status-badge :status="$payment->order->status->value" :flat="true" />
+                            </dd>
                         @endif
                     </div>
                 </dl>
             </x-ui.card>
 
             <div class="min-w-0 space-y-5">
-                <x-ui.card :flat="true" class="min-w-0 p-5 sm:p-6">
-                    <div class="flex items-center justify-between gap-3">
-                        <h2 class="text-sm font-bold text-foreground">الاستردادات</h2>
-                        <span class="text-[11px] text-muted-foreground">{{ $payment->refunds->count() }} عملية</span>
-                    </div>
-                    @forelse ($payment->refunds as $refund)
-                        <div wire:key="payment-detail-refund-{{ $refund->id }}" class="mt-3 rounded-xl border border-border bg-background/40 p-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <span class="text-sm font-bold tabular-nums text-foreground" dir="auto">{{ number_format($refund->amount / 100, 2) }} {{ $refund->currency }}</span>
-                                <x-ui.status-badge :status="$refund->status->value" />
-                            </div>
-                            <p class="mt-2 break-all text-xs text-muted-foreground" dir="ltr">{{ $refund->gateway_refund_id ?? '—' }}</p>
-                            <p class="mt-1 text-[11px] text-muted-foreground">أُنشئ في {{ $refund->created_at?->locale('ar')->translatedFormat('j F Y، H:i') }}</p>
-                        </div>
-                    @empty
-                        <p class="mt-3 text-xs text-muted-foreground">لا توجد استردادات مسجلة لهذه العملية.</p>
-                    @endforelse
-                </x-ui.card>
-
-                <x-ui.card :flat="true" class="min-w-0 p-5 sm:p-6">
-                    <div class="flex items-center justify-between gap-3">
-                        <h2 class="text-sm font-bold text-foreground">الإشعارات المرتبطة</h2>
-                        <span class="text-[11px] text-muted-foreground">{{ $notifications->count() }} إشعار</span>
-                    </div>
-                    <p class="mt-2 text-[11px] leading-5 text-muted-foreground">تُعرض الإشعارات المسجلة في قاعدة البيانات فقط. قد يكون البريد أو الإشعار المؤجل قيد الانتظار ولم يُسجل بعد.</p>
-                    <div class="mt-3 space-y-2">
-                        @forelse ($notifications as $notification)
-                            <div wire:key="payment-detail-notification-{{ $notification->id }}" class="rounded-xl border border-border bg-background/40 p-3">
-                                <div class="flex flex-wrap items-start justify-between gap-2">
-                                    <p class="text-xs font-bold text-foreground">{{ $notification->data['title'] ?? 'إشعار دفع' }}</p>
-                                    <span class="text-[10px] text-muted-foreground">{{ $notification->created_at?->locale('ar')->translatedFormat('j F Y، H:i') }}</span>
-                                </div>
-                                <p class="mt-1 text-xs leading-5 text-muted-foreground">{{ $notification->data['message'] ?? '—' }}</p>
-                                <p class="mt-1 text-[10px] text-muted-foreground">{{ $notification->read_at ? 'مقروء' : 'غير مقروء' }}</p>
-                            </div>
-                        @empty
-                            <p class="text-xs text-muted-foreground">لا توجد إشعارات مسجلة لهذا الدفع بعد.</p>
-                        @endforelse
-                    </div>
-                </x-ui.card>
+                <livewire:dashboard.payments.refunds :payment="$payment" />
             </div>
         </div>
 

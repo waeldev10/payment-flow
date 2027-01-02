@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Storefront;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreOrderRequest extends FormRequest
@@ -20,5 +21,16 @@ class StoreOrderRequest extends FormRequest
             'quantity' => ['required', 'integer', 'min:1', 'max:100'],
             'submission_key' => ['required', 'ulid'],
         ];
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        session()->flash('toast', [
+            'type' => 'error',
+            'title' => __('orders.create_failed_title'),
+            'message' => (string) ($validator->errors()->first() ?: __('orders.product_unavailable')),
+        ]);
+
+        parent::failedValidation($validator);
     }
 }

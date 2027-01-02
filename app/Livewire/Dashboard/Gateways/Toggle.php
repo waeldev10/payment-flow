@@ -4,11 +4,9 @@ namespace App\Livewire\Dashboard\Gateways;
 
 use App\Models\PaymentGateway;
 use App\Models\User;
-use App\Services\Dashboard\Payments\DeletePaymentGatewayService;
 use App\Services\Dashboard\Payments\TogglePaymentGatewayService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class Toggle extends Component
@@ -18,8 +16,6 @@ class Toggle extends Component
     public bool $isActive = false;
 
     public string $gatewayName = '';
-
-    public bool $canDelete = false;
 
     public bool $busy = false;
 
@@ -41,6 +37,7 @@ class Toggle extends Component
         try {
             $message = app(TogglePaymentGatewayService::class)->handle($this->gateway(), ! $this->isActive);
             $this->isActive = ! $this->isActive;
+            $this->dispatch('gateway-changed');
 
             $this->dispatch(
                 'toast',
@@ -56,49 +53,6 @@ class Toggle extends Component
                 type: 'error',
                 title: 'تعذر تحديث الحالة',
                 message: 'حدث خطأ أثناء تحديث حالة البوابة. حاول مرة أخرى.',
-            );
-        } finally {
-            $this->busy = false;
-        }
-    }
-
-    public function deleteGateway(DeletePaymentGatewayService $service): void
-    {
-        if ($this->busy) {
-            return;
-        }
-
-        $this->busy = true;
-        $gateway = $this->gateway();
-        $actor = $this->admin();
-
-        $this->authorizeForUser($actor, 'delete', $gateway);
-
-        try {
-            $service->handle($gateway, $actor);
-
-            $this->dispatch(
-                'toast',
-                type: 'success',
-                title: 'تم النقل إلى المحذوفات',
-                message: __('payments.gateway_deleted'),
-            );
-            $this->dispatch('gateway-changed');
-        } catch (ValidationException $exception) {
-            $this->dispatch(
-                'toast',
-                type: 'error',
-                title: 'تعذر الحذف',
-                message: $exception->getMessage(),
-            );
-        } catch (\Throwable $exception) {
-            report($exception);
-
-            $this->dispatch(
-                'toast',
-                type: 'error',
-                title: 'تعذر الحذف',
-                message: 'حدث خطأ أثناء حذف البوابة. حاول مرة أخرى.',
             );
         } finally {
             $this->busy = false;

@@ -4,7 +4,6 @@ namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Notifications\Messages\MailMessage;
 
 class PaymentFailedNotification extends ApplicationNotification implements ShouldQueue
 {
@@ -17,7 +16,6 @@ class PaymentFailedNotification extends ApplicationNotification implements Shoul
         public ?string $paymentNumber = null,
         public int $amount = 0,
         public string $currency = '',
-        public ?string $recipientEmail = null,
     ) {}
 
     /**
@@ -25,7 +23,7 @@ class PaymentFailedNotification extends ApplicationNotification implements Shoul
      */
     public function via(object $notifiable): array
     {
-        return $this->admin ? ['database'] : ['database', 'mail'];
+        return ['database'];
     }
 
     /**
@@ -59,30 +57,5 @@ class PaymentFailedNotification extends ApplicationNotification implements Shoul
             'currency' => $this->currency,
             'status' => 'failed',
         ]);
-    }
-
-    public function toMail(object $notifiable): MailMessage
-    {
-        $message = (new MailMessage)
-            ->subject(__('payments.email_failed_subject', ['order' => $this->orderNumber]))
-            ->greeting(__('payments.email_greeting'))
-            ->line(__('payments.email_failed', ['order' => $this->orderNumber]));
-
-        if ($this->paymentNumber !== null) {
-            $message->line(__('payments.email_reference', ['payment' => $this->paymentNumber]));
-        }
-
-        if ($this->amount > 0 && $this->currency !== '') {
-            $message->line(__('payments.email_amount', [
-                'amount' => number_format($this->amount / 100, 2),
-                'currency' => $this->currency,
-            ]));
-        }
-
-        if ($this->orderId !== null) {
-            $message->action(__('payments.view_order'), route('orders.show', $this->orderId));
-        }
-
-        return $message->line(__('payments.email_footer'));
     }
 }

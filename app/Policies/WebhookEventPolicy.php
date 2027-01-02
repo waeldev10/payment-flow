@@ -16,4 +16,19 @@ class WebhookEventPolicy
     {
         return $user->role->isAdmin();
     }
+
+    public function delete(User $user, WebhookEvent $event): bool
+    {
+        return $user->role->isAdmin() && ! $event->trashed();
+    }
+
+    public function restore(User $user, WebhookEvent $event): bool
+    {
+        return $user->role->isAdmin() && $event->trashed();
+    }
+
+    public function forceDelete(User $user, WebhookEvent $event): bool
+    {
+        return $user->role->isAdmin() && $event->trashed();
+    }
 }

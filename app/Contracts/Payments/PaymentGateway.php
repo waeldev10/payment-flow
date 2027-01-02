@@ -6,6 +6,9 @@ use App\Data\Payments\CheckoutSessionRequest;
 use App\Data\Payments\CheckoutSessionResult;
 use App\Data\Payments\GatewayCapabilities;
 use App\Data\Payments\PaymentResult;
+use App\Data\Payments\RefundRequest;
+use App\Data\Payments\RefundResult;
+use App\Data\Payments\RefundRetrievalResult;
 use App\Data\Payments\WebhookResult;
 
 interface PaymentGateway
@@ -17,6 +20,10 @@ interface PaymentGateway
     public function createCheckoutSession(CheckoutSessionRequest $request): PaymentResult;
 
     public function retrieveCheckoutSession(string $providerReference): CheckoutSessionResult;
+
+    public function createRefund(RefundRequest $request): RefundResult;
+
+    public function retrieveRefund(string $providerReference): RefundRetrievalResult;
 
     /**
      * @param  array<string, string|array<int, string>>  $headers

@@ -5,6 +5,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\WebhookEventStatus;
+use App\Mail\OrderPaidMail;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WebhookEvent;
@@ -12,10 +13,11 @@ use App\Notifications\NotificationDestination;
 use App\Notifications\PaymentActivityNotification;
 use App\Notifications\PaymentSucceededNotification;
 use App\Services\Payments\ProcessStripeWebhookService;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\Support\OrderTestHelpers;
 
-it('notifies active admins once when a verified payment succeeds and uses the order email snapshot', function () {
+it('notifies active admins once when a verified payment succeeds and stores an in-app customer notification', function () {
     $admin = User::factory()->admin()->create();
     $deletedAdmin = User::factory()->admin()->create();
     $deletedAdmin->delete();
@@ -30,6 +32,7 @@ it('notifies active admins once when a verified payment succeeds and uses the or
     $records['attempt']->update(['gateway_reference' => 'cs_admin_notify_success']);
 
     Notification::fake();
+    Mail::fake();
 
     $result = new WebhookResult(
         eventId: 'evt_admin_notify_success',
@@ -64,8 +67,14 @@ it('notifies active admins once when a verified payment succeeds and uses the or
 
     $customerNotification = Notification::sent($customer, PaymentSucceededNotification::class)->first();
 
-    expect($customerNotification->recipientEmail)->toBe('snapshot-customer@example.test')
-        ->and($customer->routeNotificationForMail($customerNotification))->toBe('snapshot-customer@example.test');
+    expect($customerNotification->via($customer))->toBe(['database'])
+        ->and($customerNotification->orderNumber)->toBe('ORD-ADMIN-NOTIFY-SUCCESS')
+        ->and($customerNotification->paymentNumber)->toBe($records['payment']->payment_number)
+        ->and($customerNotification->toArray($customer))->not->toHaveKeys(['secret', 'payload', 'card_number', 'cvv']);
+
+    Mail::assertQueuedOnce(OrderPaidMail::class);
+    Mail::assertQueued(OrderPaidMail::class, 'snapshot-customer@example.test');
+    Mail::assertNothingSent();
 });
 
 it('notifies admins for verified payment failures and expirations', function (string $eventType, PaymentAttemptStatus $attemptStatus, string $operation) {

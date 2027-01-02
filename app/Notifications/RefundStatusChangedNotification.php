@@ -10,6 +10,8 @@ class RefundStatusChangedNotification extends ApplicationNotification
         public string $orderNumber,
         public string $status,
         public bool $admin = false,
+        public ?string $refundId = null,
+        public ?string $paymentNumber = null,
     ) {}
 
     /**
@@ -20,7 +22,7 @@ class RefundStatusChangedNotification extends ApplicationNotification
         $labels = [
             RefundStatus::Pending->value => [
                 'title' => 'طلب استرداد قيد الانتظار',
-                'message' => "تم تسجيل طلب استرداد للطلب {$this->orderNumber} وهو قيد المراجعة.",
+                'message' => "تم تسجيل طلب استرداد للطلب {$this->orderNumber} وهو قيد الانتظار.",
                 'icon' => 'clock',
                 'tone' => 'warning',
             ],
@@ -57,8 +59,19 @@ class RefundStatusChangedNotification extends ApplicationNotification
             'tone' => 'info',
         ];
 
-        return $this->payload(array_merge($data, [
+        $payload = array_merge($data, [
             'route' => $this->admin ? 'dashboard.refunds.index' : 'profile.show',
-        ]));
+            'status' => $this->status,
+        ]);
+
+        if ($this->refundId !== null) {
+            $payload['refund_id'] = $this->refundId;
+        }
+
+        if ($this->paymentNumber !== null) {
+            $payload['payment_number'] = $this->paymentNumber;
+        }
+
+        return $this->payload($payload);
     }
 }

@@ -74,7 +74,7 @@ it('normalizes webhook identifiers and application statuses', function () {
         ->and($result->refundReference)->toBeNull();
 });
 
-it('delivers a multi-channel Laravel notification through the notification delivery contract', function () {
+it('delivers a database Laravel notification through the notification delivery contract', function () {
     Notification::fake();
     $user = User::factory()->create();
     $notification = new PaymentSucceededNotification(
@@ -88,5 +88,5 @@ it('delivers a multi-channel Laravel notification through the notification deliv
     app(LaravelNotificationDelivery::class)->send($user, $notification);
 
     Notification::assertSentTo($user, PaymentSucceededNotification::class);
-    expect($notification->via($user))->toBe(['database', 'mail']);
+    expect($notification->via($user))->toBe(['database']);
 });

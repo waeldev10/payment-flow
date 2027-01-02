@@ -14,11 +14,13 @@ use App\Notifications\PaymentFailedNotification;
 use App\Services\Payments\ProcessStripeWebhookService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Tests\Support\OrderTestHelpers;
 
-it('records async payment failure once and queues one safe failure notification', function () {
+it('records async payment failure once and queues one safe in-app failure notification', function () {
     NotificationFacade::fake();
+    Mail::fake();
     $customer = User::factory()->create();
     $order = Order::factory()->for($customer)->create(['total_amount' => 5100, 'currency' => 'USD']);
     $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Processing, PaymentAttemptStatus::Processing);
@@ -48,13 +50,16 @@ it('records async payment failure once and queues one safe failure notification'
 
     expect($notification)->toBeInstanceOf(PaymentFailedNotification::class)
         ->and($notification)->toBeInstanceOf(ShouldQueue::class)
-        ->and($notification->via($customer))->toBe(['database', 'mail'])
+        ->and($notification->via($customer))->toBe(['database'])
         ->and($notification->toArray($customer)['payment_number'])->toBe($records['payment']->payment_number)
         ->and($notification->toArray($customer))->not->toHaveKeys(['secret', 'payload', 'card_number', 'cvv']);
+
+    Mail::assertNothingOutgoing();
 });
 
-it('records checkout expiry once and queues one safe expiry notification', function () {
+it('records checkout expiry once and queues one safe in-app expiry notification', function () {
     NotificationFacade::fake();
+    Mail::fake();
     $customer = User::factory()->create();
     $order = Order::factory()->for($customer)->create(['total_amount' => 3300, 'currency' => 'USD']);
     $records = OrderTestHelpers::attachPaymentAttempt($order, PaymentStatus::Processing, PaymentAttemptStatus::Processing);
@@ -81,7 +86,9 @@ it('records checkout expiry once and queues one safe expiry notification', funct
     $notification = NotificationFacade::sent($customer, PaymentExpiredNotification::class)->first();
 
     expect($notification)->toBeInstanceOf(ShouldQueue::class)
-        ->and($notification->via($customer))->toBe(['database', 'mail']);
+        ->and($notification->via($customer))->toBe(['database']);
+
+    Mail::assertNothingOutgoing();
 });
 
 it('keeps the verified failure when notification delivery throws', function () {
@@ -289,4 +296,29 @@ it('labels PaymentIntent events as informational and ignores a payment intent fa
         ->toBe('إشعار معلوماتي: فشلت نية الدفع (لا يغيّر حالة الطلب)');
 
     NotificationFacade::assertNothingSent();
+});
+
+it('keeps webhook deduplication stable when the existing event was soft deleted', function () {
+    $order = Order::factory()->create();
+    $records = OrderTestHelpers::attachPaymentAttempt($order);
+    $event = WebhookEvent::create([
+        'gateway_id' => $records['gateway']->getKey(),
+        'event_id' => 'evt_deleted_duplicate',
+        'event_type' => 'checkout.session.completed',
+        'payment_attempt_id' => $records['attempt']->getKey(),
+        'payload' => [],
+        'status' => WebhookEventStatus::Processed,
+        'processed_at' => now(),
+    ]);
+    $event->delete();
+
+    $processed = app(ProcessStripeWebhookService::class)->handle($records['gateway'], new WebhookResult(
+        eventId: 'evt_deleted_duplicate',
+        eventType: 'checkout.session.completed',
+    ));
+
+    expect($processed->is($event))->toBeTrue()
+        ->and($processed->trashed())->toBeTrue()
+        ->and(WebhookEvent::withTrashed()->where('event_id', 'evt_deleted_duplicate')->count())->toBe(1)
+        ->and($processed->fresh()->status)->toBe(WebhookEventStatus::Processed);
 });

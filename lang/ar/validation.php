@@ -203,10 +203,15 @@ return [
         'role' => 'الصلاحية',
         'quantity' => 'الكمية',
         'submission_key' => 'مفتاح إرسال الطلب',
+        'idempotency_key' => 'مفتاح إرسال الطلب',
+        'amount' => 'مبلغ الاسترداد',
+        'reason' => 'سبب الاسترداد',
         'status' => 'حالة الطلب',
         'dateFrom' => 'تاريخ البداية',
         'dateTo' => 'تاريخ الانتهاء',
         'search' => 'نص البحث',
+        'supported_currencies' => 'العملات المدعومة',
+        'supported_currencies.*' => 'العملة المدعومة',
     ],
 
 ];

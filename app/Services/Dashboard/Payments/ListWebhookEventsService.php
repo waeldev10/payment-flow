@@ -24,9 +24,19 @@ class ListWebhookEventsService
         string $eventType,
         int $perPage = 20,
         string $search = '',
+        bool $trashed = false,
     ): array {
-        $events = WebhookEvent::query()
-            ->with([
+        $relations = $trashed
+            ? [
+                'gateway' => fn ($query) => $query->withTrashed()->select(['id', 'name', 'code', 'deleted_at']),
+                'paymentAttempt' => fn ($query) => $query->withTrashed()->select(['id', 'payment_id', 'attempt_number', 'gateway_reference', 'deleted_at']),
+                'paymentAttempt.payment' => fn ($query) => $query->withTrashed()->select(['id', 'order_id', 'payment_number', 'deleted_at']),
+                'paymentAttempt.payment.order' => fn ($query) => $query->withTrashed()->select(['id', 'order_number', 'deleted_at']),
+                'refund' => fn ($query) => $query->withTrashed()->select(['id', 'payment_id', 'gateway_refund_id', 'deleted_at']),
+                'refund.payment' => fn ($query) => $query->withTrashed()->select(['id', 'order_id', 'payment_number', 'deleted_at']),
+                'refund.payment.order' => fn ($query) => $query->withTrashed()->select(['id', 'order_number', 'deleted_at']),
+            ]
+            : [
                 'gateway:id,name,code',
                 'paymentAttempt:id,payment_id,attempt_number,gateway_reference',
                 'paymentAttempt.payment:id,order_id,payment_number',
@@ -34,7 +44,11 @@ class ListWebhookEventsService
                 'refund:id,payment_id,gateway_refund_id',
                 'refund.payment:id,payment_number,order_id',
                 'refund.payment.order:id,order_number',
-            ])
+            ];
+
+        $events = WebhookEvent::query()
+            ->when($trashed, fn ($query) => $query->onlyTrashed())
+            ->with($relations)
             ->when($search !== '', function ($query) use ($search): void {
                 $like = '%'.$search.'%';
 

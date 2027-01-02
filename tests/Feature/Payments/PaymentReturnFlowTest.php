@@ -5,6 +5,9 @@ use App\Data\Payments\CheckoutSessionRequest;
 use App\Data\Payments\CheckoutSessionResult;
 use App\Data\Payments\GatewayCapabilities;
 use App\Data\Payments\PaymentResult;
+use App\Data\Payments\RefundRequest;
+use App\Data\Payments\RefundResult;
+use App\Data\Payments\RefundRetrievalResult;
 use App\Data\Payments\WebhookResult;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentAttemptStatus;
@@ -29,7 +32,12 @@ it('does not treat a success return URL as verified payment and keeps the order 
         ->get(route('orders.payment.return', ['order' => $order, 'result' => 'returned']))
         ->assertRedirect(route('orders.show', $order))
         ->assertSessionHas('payment_outcome', 'processing')
-        ->assertSessionHas('payment_pending', true);
+        ->assertSessionHas('payment_pending', true)
+        ->assertSessionHas('toast', [
+            'type' => 'info',
+            'title' => __('payments.toasts.processing_title'),
+            'message' => __('payments.return_outcome.processing'),
+        ]);
 
     expect($order->fresh()->status)->toBe(OrderStatus::Pending)
         ->and($order->fresh()->paid_at)->toBeNull()
@@ -63,7 +71,12 @@ it('shows failed and expired outcomes from persisted state and allows a fresh re
     $this->actingAs($customer, 'web')
         ->get(route('orders.payment.return', ['order' => $order, 'result' => 'returned']))
         ->assertRedirect(route('orders.show', $order))
-        ->assertSessionHas('payment_outcome', $outcome);
+        ->assertSessionHas('payment_outcome', $outcome)
+        ->assertSessionHas('toast', [
+            'type' => $outcome === 'failed' ? 'error' : 'warning',
+            'title' => __($outcome === 'failed' ? 'payments.toasts.failed_title' : 'payments.toasts.expired_title'),
+            'message' => __('payments.return_outcome.'.$outcome),
+        ]);
 
     $gateway = new class implements PaymentGateway
     {
@@ -87,6 +100,16 @@ it('shows failed and expired outcomes from persisted state and allows a fresh re
         }
 
         public function retrieveCheckoutSession(string $providerReference): CheckoutSessionResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function createRefund(RefundRequest $request): RefundResult
+        {
+            throw new RuntimeException('Not used in this test.');
+        }
+
+        public function retrieveRefund(string $providerReference): RefundRetrievalResult
         {
             throw new RuntimeException('Not used in this test.');
         }
@@ -157,13 +180,23 @@ it('treats cancelled return as UX feedback and reuses the same active checkout a
         ->get(route('orders.payment.return', ['order' => $order, 'result' => 'cancelled']))
         ->assertRedirect(route('orders.show', $order))
         ->assertSessionHas('payment_outcome', 'cancelled')
-        ->assertSessionHas('payment_cancelled', true);
+        ->assertSessionHas('payment_cancelled', true)
+        ->assertSessionHas('toast', [
+            'type' => 'info',
+            'title' => __('payments.toasts.cancelled_title'),
+            'message' => __('payments.return_outcome.cancelled'),
+        ]);
 
     expect($records['attempt']->fresh()->status)->toBe(PaymentAttemptStatus::Processing)
         ->and($records['payment']->fresh()->status)->toBe(PaymentStatus::Processing);
 
     $this->post(route('orders.payment', $order))
-        ->assertRedirect('https://checkout.stripe.test/existing');
+        ->assertRedirect('https://checkout.stripe.test/existing')
+        ->assertSessionHas('toast', [
+            'type' => 'success',
+            'title' => __('payments.toasts.initiated_title'),
+            'message' => __('payments.toasts.initiated_message'),
+        ]);
 
     expect(PaymentAttempt::query()->count())->toBe(1);
 });
@@ -202,6 +235,7 @@ it('refreshes the latest payment attempt from Stripe for the customer', function
             'payment_id' => (string) $records['payment']->getKey(),
             'payment_attempt_id' => (string) $records['attempt']->getKey(),
         ],
+        paymentIntentReference: 'pi_refresh_paid',
     );
     app()->instance(FakePaymentGateway::class, $gateway);
     config([
@@ -215,10 +249,16 @@ it('refreshes the latest payment attempt from Stripe for the customer', function
         ->assertRedirect(route('orders.show', $order));
 
     expect(session('payment_outcome'))->toBe('succeeded')
+        ->and(session('toast'))->toBe([
+            'type' => 'success',
+            'title' => __('payments.toasts.succeeded_title'),
+            'message' => __('payments.return_outcome.succeeded'),
+        ])
         ->and($order->fresh()->status)->toBe(OrderStatus::Paid)
         ->and($order->fresh()->paid_at)->not->toBeNull()
         ->and($records['payment']->fresh()->status)->toBe(PaymentStatus::Succeeded)
-        ->and($records['attempt']->fresh()->status)->toBe(PaymentAttemptStatus::Succeeded);
+        ->and($records['attempt']->fresh()->status)->toBe(PaymentAttemptStatus::Succeeded)
+        ->and($records['attempt']->fresh()->response_data['payment_intent_reference'])->toBe('pi_refresh_paid');
 
     Notification::assertSentToOnce($customer, PaymentSucceededNotification::class);
 });
@@ -259,6 +299,11 @@ it('preserves local payment state when a refreshed Stripe session does not match
         ->assertRedirect(route('orders.show', $order));
 
     expect(session('payment_error'))->toBe(__('payments.payment_status_unverifiable'))
+        ->and(session('toast'))->toBe([
+            'type' => 'error',
+            'title' => __('payments.toasts.error_title'),
+            'message' => __('payments.payment_status_unverifiable'),
+        ])
         ->and(session()->has('payment_outcome'))->toBeFalse()
         ->and($order->fresh()->status)->toBe(OrderStatus::Pending)
         ->and($records['payment']->fresh()->status)->toBe(PaymentStatus::Processing)
@@ -306,6 +351,11 @@ it('polls local payment status without contacting the provider and redirects on 
         ->assertRedirect(route('orders.show', $order));
 
     expect(session('payment_outcome'))->toBe('succeeded')
+        ->and(session('toast'))->toBe([
+            'type' => 'success',
+            'title' => __('payments.toasts.succeeded_title'),
+            'message' => __('payments.return_outcome.succeeded'),
+        ])
         ->and($records['attempt']->fresh()->status)->toBe(PaymentAttemptStatus::Succeeded);
 });
 
@@ -382,7 +432,12 @@ it('throttles repeated manual payment status refreshes', function () {
         ->assertRedirect(route('orders.show', $order));
 
     expect($providerCalls)->toBe(5)
-        ->and(session('payment_error'))->toContain('تم إجراء تحديثات كثيرة')
+        ->and(session('payment_error'))->toContain('تم إجراء تحديثات كثيرة خلال وقت قصير')
+        ->and(session('toast'))->toBe([
+            'type' => 'error',
+            'title' => __('payments.toasts.error_title'),
+            'message' => session('payment_error'),
+        ])
         ->and($records['attempt']->fresh()->status)->toBe(PaymentAttemptStatus::Processing);
 });
 

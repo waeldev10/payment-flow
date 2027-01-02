@@ -10,6 +10,7 @@ use App\Services\Orders\CreateOrderService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
@@ -39,13 +40,27 @@ class ProductController extends Controller
             ->where('slug', $product)
             ->firstOrFail();
 
-        $order = $service->handle(
-            $customer,
-            $product->getKey(),
-            (int) $request->validated('quantity'),
-            $request->validated('submission_key'),
-        );
+        try {
+            $order = $service->handle(
+                $customer,
+                $product->getKey(),
+                (int) $request->validated('quantity'),
+                $request->validated('submission_key'),
+            );
+        } catch (ValidationException $exception) {
+            session()->flash('toast', [
+                'type' => 'error',
+                'title' => __('orders.create_failed_title'),
+                'message' => (string) (collect($exception->errors())->flatten()->first() ?? __('orders.product_unavailable')),
+            ]);
 
-        return redirect()->route('orders.show', $order);
+            throw $exception;
+        }
+
+        return redirect()->route('orders.show', $order)->with('toast', [
+            'type' => 'success',
+            'title' => __('orders.created_toast_title'),
+            'message' => __('orders.created_toast_message'),
+        ]);
     }
 }
